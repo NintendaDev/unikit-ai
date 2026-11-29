@@ -86,6 +86,12 @@ explore save pipeline, on the same criterion — see
 - **The planner does not open the reference.** It is the executors' resource —
   `/unikit-implement` and `/unikit-fix` reach for it on two triggers, and neither of them is
   "planning".
+- **Two failures of the listing are told apart.** After the CLI removed `unity list` in
+  1.0.0-beta.15, every project with a newer CLI printed the `INFO` line "the editor did not
+  answer": a form that an update of UniKit fixes looked like a closed editor, and nobody was
+  told to update. A form the CLI does not accept is now a `WARN` that names the cure. The exit
+  codes of a listing live in the notes of the card, not in the skill, because the skill text
+  never names the binary (BR-2e) and must not depend on the version of the CLI.
 
 ## Step 5 — Settings and Guard B
 

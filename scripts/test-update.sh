@@ -3138,9 +3138,10 @@ done
 assert_contains "$CLIGRANT_IMPL" 'mcp__unity-biome-mcp__\*' "cli grants: the MCP bridge beside it is granted as before"
 assert_has_text "$CLIGRANT_IMPL" 'Bash(git *)' "cli grants: a hand-written entry stays"
 assert_lacks_text "$CLIGRANT_IMPL" 'pipeline' "cli grants: no pipeline verb is granted to anyone"
-assert_has_text "$CLIGRANT_PLAN" 'Bash(unity list *)' "cli grants: the planner reads the live catalog"
-assert_has_text "$CLIGRANT_PLAN" 'PowerShell(unity list *)' "cli grants: ...through either shell"
-assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity command' "cli grants: the planner calls no command"
+assert_has_text "$CLIGRANT_PLAN" 'Bash(unity command --detail compact *)' "cli grants: the planner reads the live catalog"
+assert_has_text "$CLIGRANT_PLAN" 'PowerShell(unity command --detail compact *)' "cli grants: ...through either shell"
+assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity command *)' "cli grants: the planner holds the compact listing and no broader command grant"
+assert_lacks_text "$CLIGRANT_PLAN" 'unity list' "cli grants: no grant for the removed list command"
 assert_lacks_text "$CLIGRANT_TRAP" 'Bash(unity' "cli grants: the trap skill has none (it makes no calls)"
 assert_has_text "$CLIGRANT_UNIKIT" 'Bash(unity --version *)' "cli grants: /unikit may ask the CLI for its version"
 assert_has_text "$CLIGRANT_UNIKIT" 'Bash(unity status *)' "cli grants: ...and for its status"
@@ -3190,6 +3191,26 @@ assert_lacks_text "$CLIGRANT_IMPL" 'unity recompile' "cli grants: a verb the car
 assert_has_text "$CLIGRANT_IMPL" 'Bash(unity command *)' "cli grants: ...and the others stay"
 assert_has_text "$CLIGRANT_IMPL" 'Bash(git *)' "cli grants: ...and the hand-written entry"
 
+# A project installed from a card of the early betas: the planner held the list command, which CLI
+# 1.0.0-beta.15 removed. The next update with the current card takes that grant away through the managed
+# prefix and writes the compact listing in its place; the executor gets back the verb the narrowed catalog took.
+CLIGRANT_OLD_PLANNER="$TMPDIR/update-cli-grants-old-planner"
+cp -r "$ROOT_DIR/engine-bridges" "$CLIGRANT_OLD_PLANNER"
+CARD="$CLIGRANT_OLD_PLANNER/unity/unity-cli.json" node -e "
+    const fs=require('fs'); const f=process.env.CARD;
+    const c=JSON.parse(fs.readFileSync(f,'utf8'));
+    c['allowed-tools'].skills['unikit-plan']=['list'];
+    fs.writeFileSync(f, JSON.stringify(c,null,2));
+"
+(cd "$CLIGRANT_DIR" && UNIKIT_BRIDGES_DIR="$CLIGRANT_OLD_PLANNER" node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/update-cli-grants-old-planner.log" 2>&1)
+assert_has_text "$CLIGRANT_PLAN" 'Bash(unity list *)' "cli grants: the card of the early betas gives the planner the old list grant (seed)"
+(cd "$CLIGRANT_DIR" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/update-cli-grants-current-planner.log" 2>&1)
+assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity list *)' "cli grants: the next update takes the old planner grant away"
+assert_lacks_text "$CLIGRANT_PLAN" 'PowerShell(unity list *)' "cli grants: ...in both shells"
+assert_has_text "$CLIGRANT_PLAN" 'Bash(unity command --detail compact *)' "cli grants: ...and writes the compact listing in its place"
+assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity command *)' "cli grants: ...and no broader command grant"
+assert_has_text "$CLIGRANT_IMPL" 'Bash(unity recompile *)' "cli grants: the executor gets back the verb the narrowed catalog took"
+
 # The CLI is deselected, Biome stays: every entry of the CLI disappears everywhere, the MCP grants stay.
 CONFIG="$CLIGRANT_DIR/.unikit.json" node -e "
     const fs=require('fs'); const f=process.env.CONFIG;
@@ -3205,7 +3226,7 @@ for skill_file in "$CLIGRANT_IMPL" "$CLIGRANT_PLAN" "$CLIGRANT_UNIKIT"; do
 done
 assert_contains "$CLIGRANT_IMPL" 'mcp__unity-biome-mcp__\*' "cli grants: the MCP bridge that stays keeps its grants"
 assert_has_text "$CLIGRANT_IMPL" 'Bash(git *)' "cli grants: the hand-written entry survives the removal"
-echo "  ✓ cli grants: per shell, narrow, absent for the trap skill, idempotent, narrowed and removed through the managed prefix"
+echo "  ✓ cli grants: per shell, narrow, absent for the trap skill, idempotent, narrowed and removed through the managed prefix; the planner's old list grant gives way to the compact listing"
 
 
 # ─────────────────────────────────────────────

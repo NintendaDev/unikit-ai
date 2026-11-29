@@ -33,9 +33,10 @@ Creating a script file through the bridge starts an import and a domain reload b
 | scene-1 | scene | before a whole-scene read the nesting depth is below sixty-three: an answer that only calls the response format invalid is the depth, not the connection, and a chain several hundred deep hangs the command lane |
 | scene-2 | scene | before a scene is opened or created in place of the current one, every open scene was saved - the call neither asks nor warns |
 | scene-3 | scene | a path used as a target names one object across all open scenes: with the same path in two scenes the object of the inactive one may be taken without a word - address by instance id, or by global id when the scene is a saved asset |
-| scene-4 | scene | before a test run no open scene had unsaved changes, and what happened to any that had was the user's answer: an unsaved scene makes the run hold the command lane for its whole timeout and end as a success with no tests |
+| scene-4 | scene | before a test run no open scene had unsaved changes, and what happened to any that had was the user's answer: an unsaved scene makes the run open a modal save dialog that holds every call until its timeout, and when nobody answers the run cancels itself and the unsaved changes are gone |
+| scene-5 | scene | a read of the open scenes that was queued behind a test run was taken again after the run: a read that waits behind the run can describe the temporary scene the test runner opens |
 | compile-1 | compile | after entering play mode the editor's play state says it is playing: a text of success with a stopped state means the entry was refused, and the reason is in the console |
-| compile-2 | compile | a compile failure is read from the failed flag and the error list, never from the compilation-failed field, which lags one compile behind; reads after a failed compile describe the last good build |
+| compile-2 | compile | a compile failure is read from the failed flag and the error list of the compile answer; reads after a failed compile describe the last good build |
 | console-1 | console | a clean read of errors after a noisy run was checked against the dropped flag and the editor's own error counters: the buffer holds two thousand entries and a flood pushes an error out |
 | ui-1 | ui | uGUI · an element created under a child of a screen-space overlay canvas sits where intended: its rectangle was read back after creation |
 | settings-1 | settings | a settings write by name took effect: a misspelled key answers success with nothing applied, so the value was read back |
@@ -44,15 +45,15 @@ Creating a script file through the bridge starts an import and a domain reload b
 | visual-1 | visual | a screenshot written to a save path landed inside the assets folder and was imported there - the documented project-relative path is not the project root |
 | transport-1 | transport | after a package change that waited for its result, a broken connection is not evidence of failure: the package may be in, so its state was read |
 | transport-2 | transport | after a test call ended in a timeout, the run was not started again as it was: it goes on in the editor to its end, keeps no result and holds the lane until then - wait for the lane, then start it in the background and read its status |
-| transport-3 | transport | the answer of a test run was read whole: the default output keeps a summary line only, and a run with a part started in the background (play mode) has not ended until that part reported through the status of the run |
+| transport-3 | transport | the answer of a test run was read whole, test by test: a short form of the answer keeps the count of failures and drops their text, and a run with a part started in the background (play mode) has not ended until that part reported through the status of the run |
 
 ## Irreversible
 
-Unsaved scene edits are gone for good when a scene is opened or created in place of the current one, and when the editor has to be restarted after a hung call; the editor's undo journal brings neither back. Save, and commit, before the phase that does either.
+Unsaved scene edits are gone for good when a scene is opened or created in place of the current one, when a test run on an unsaved scene cancels itself, and when the editor has to be restarted after a hung call; the editor's undo journal brings none of them back. Save, and commit, before the phase that does any of them.
 
 ## Lane
 
-One executor per editor instance. Parallel clients are queued without damage; a long synchronous call holds the lane for everyone, and a call that waited more than a minute is refused without having run.
+One executor per editor instance. Parallel clients are queued without damage; a long synchronous call holds the lane for everyone, and a queued call waits as long as its own timeout allows and then runs.
 
 ## When this file is silent
 

@@ -484,7 +484,7 @@ An experiment plan skips this step (`references/experiment-plan.md`) even when `
 Whatever discovery this skill's frontmatter carries is read-only and is the whole of the planner's contact with the bridges. Per bridge listed, in the package order `BRIDGES.md` states (a plan never names a bridge, so the user's order does not matter here):
 
 - a bridge of kind mcp: the discovery names the frontmatter grants, once;
-- a bridge of kind cli: the whole live listing, once, by the `catalog list` row of its block - one read-only call that gives the name, group and description of every command. The call fails (no editor answered) → this bridge is **not read**; print once `INFO [plan] <bridge>: the editor did not answer; this bridge is not read` and go on.
+- a bridge of kind cli: the whole live listing, once, by the `catalog list` row of its block - one read-only call that gives the name, group and description of every command. The `Notes:` of its block in `BRIDGES.md` say what each exit code of a listing means. The CLI does not accept the form itself → this bridge is **not read**; print once `WARN [plan] <bridge>: the CLI does not accept the catalog list form; this bridge is not read - compare the probe version row with the floor row, then update the CLI or UniKit (unikit-ai update)` and go on. The call fails in any other way (no editor answered, the editor is busy or held by a dialog) → this bridge is **not read**; print once `INFO [plan] <bridge>: the editor did not answer; this bridge is not read` and go on.
 
 From the catalogs read, answer exactly two questions about their **union**:
 

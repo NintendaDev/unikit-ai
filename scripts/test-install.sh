@@ -2877,8 +2877,9 @@ E14_SUMMARY=$(cd "$ROOT_DIR" && node --input-type=module -e "
 " "$TMPDIR/test-detect-new" 2>/dev/null)
 E14_SUMMARY_FILE="$TMPDIR/test-detect-summary.txt"
 printf '%s\n' "$E14_SUMMARY" > "$E14_SUMMARY_FILE"
-assert_contains "$E14_SUMMARY_FILE" 'requires: CLI >= 1\.0\.0-beta\.14; package >= 0\.9\.1-exp\.1; engine >= 6000\.0' "init summary: the floors of the CLI"
+assert_contains "$E14_SUMMARY_FILE" 'requires: CLI >= 1\.1\.0; package >= 1\.0\.1; engine >= 6000\.0' "init summary: the floors of the CLI"
 assert_contains "$E14_SUMMARY_FILE" '\[asks first\] unity pipeline install --project-path "' "init summary: installing the package is asked for first, not done"
+assert_contains "$E14_SUMMARY_FILE" '\[asks first\] unity pipeline install --project-path ".*" --no-skill' "init summary: the package is installed without the CLI's own agent skill"
 assert_contains "$E14_SUMMARY_FILE" '^Order: unity-cli > unity-biome-mcp \(package default\)' "init summary: one line with the package order for two bridges"
 echo "  ✓ init summary: floors, who performs each step, and the order line"
 
@@ -2999,11 +3000,11 @@ assert_contains "$CLI_BRIDGE_MANIFEST" '^\| call \| `unity command --project-pat
 assert_contains "$CLI_BRIDGE_MANIFEST" '^\| probe version \| `unity --version` \|$' "cli bridge: the version probe"
 assert_contains "$CLI_BRIDGE_MANIFEST" '^\| probe package \| read `Packages/packages-lock.json`' "cli bridge: the package is probed by reading a file, not by a command"
 assert_contains "$CLI_BRIDGE_MANIFEST" '^\| ready \| `unity status --project-path ' "cli bridge: the ready form carries the project path"
-assert_contains "$CLI_BRIDGE_MANIFEST" '^\| catalog list \| `unity list --project-path ' "cli bridge: the whole-catalog form carries the project path"
+assert_contains "$CLI_BRIDGE_MANIFEST" '^\| catalog list \| `unity command --detail compact --project-path ' "cli bridge: the whole-catalog form carries the project path"
 assert_contains "$CLI_BRIDGE_MANIFEST" '^\| catalog tags \| `unity command --project-path ' "cli bridge: the tags form carries the project path"
 assert_contains "$CLI_BRIDGE_MANIFEST" '^\| catalog tag \| `unity command --project-path .* --tag <tag>` \|$' "cli bridge: the tag form takes the tag last"
 assert_contains "$CLI_BRIDGE_MANIFEST" '^\| probe version \| read the entry `unity-biome-mcp` in the MCP settings files of this project' "cli bridge: the MCP bridge reads its version from the settings files"
-assert_contains "$CLI_BRIDGE_MANIFEST" '^\| floor \| CLI >= 1\.0\.0-beta\.14; package >= 0\.9\.1-exp\.1; engine >= 6000\.0 \|$' "cli bridge: the floors of the card"
+assert_contains "$CLI_BRIDGE_MANIFEST" '^\| floor \| CLI >= 1\.1\.0; package >= 1\.0\.1; engine >= 6000\.0 \|$' "cli bridge: the floors of the card"
 assert_not_contains "$CLI_BRIDGE_MANIFEST" '^## Not selected$' "cli bridge: nothing is left unselected, so no such section"
 
 # The CLI registers nothing: the settings file names Biome and not the CLI.

@@ -20,7 +20,7 @@ const PROJECT_ROOT_SLOT = '<project-root>';
 const UNKNOWN_PROJECT_ROOT = '<your engine project root>';
 const ORDER_HINT = 'Edit the list in .unikit/bridges.yaml to change it.';
 
-/** `CLI >= 1.0.0-beta.14; package >= 0.9.1-exp.1; engine >= 6000.0` from the floors the card sets, or `null`. */
+/** `CLI >= 1.1.0; package >= 1.0.1; engine >= 6000.0` from the floors the card sets, or `null`. */
 function floorText(entry: McpServerEntry): string | null {
   const requires = entry.requires;
   if (!requires) return null;
