@@ -2818,6 +2818,119 @@ assert_not_contains "$GH_GRANTS_DIR/.claude/skills/unikit-commit/SKILL.md" 'mcp_
 echo "  ✓ GitHub MCP: eight clients get their own env reference syntax, unchecked by default, only unikit-pr granted"
 
 # ─────────────────────────────────────────────────────
+# Test 14f: Playwright MCP selected — eight clients get the npx command (cmd /c on win32),
+# unchecked by default, and only the executors get the grants
+# ─────────────────────────────────────────────────────
+# The real catalog through configureMcp for all eight agents, then a full update for the
+# grants, then the server deselected again. The command the writers get depends on the OS
+# the suite runs on (configByPlatform.win32); PWM-1 in scripts/test-bridges.mjs covers the
+# other OSes through resolvePlatformConfig. No network, no server start.
+
+for PW_AGENT in claude cursor qwen opencode codex antigravity kimi universal; do
+  PW_DIR="$TMPDIR/test-playwright-mcp-$PW_AGENT"
+  mkdir -p "$PW_DIR"
+  (cd "$ROOT_DIR" && node --input-type=module -e "
+    const target = process.argv[1];
+    const { discoverMcpServers } = await import('./dist/core/mcp.js');
+    const { configureMcp } = await import('./dist/core/mcp-reconcile.js');
+    const servers = await discoverMcpServers('unity');
+    await configureMcp(target, servers, ['playwright'], process.argv[2]);
+  " "$PW_DIR" "$PW_AGENT" > /dev/null 2>&1)
+done
+
+PW_CLAUDE="$TMPDIR/test-playwright-mcp-claude/.mcp.json"
+PW_CURSOR="$TMPDIR/test-playwright-mcp-cursor/.cursor/mcp.json"
+PW_QWEN="$TMPDIR/test-playwright-mcp-qwen/.qwen/settings.json"
+PW_OPENCODE="$TMPDIR/test-playwright-mcp-opencode/opencode.json"
+PW_CODEX="$TMPDIR/test-playwright-mcp-codex/.codex/config.toml"
+PW_ANTIGRAVITY="$TMPDIR/test-playwright-mcp-antigravity/.agents/mcp_config.json"
+PW_KIMI="$TMPDIR/test-playwright-mcp-kimi/.kimi-code/mcp.json"
+PW_UNIVERSAL="$TMPDIR/test-playwright-mcp-universal/.mcp.json"
+for PW_FILE in "$PW_CLAUDE" "$PW_CURSOR" "$PW_QWEN" "$PW_OPENCODE" "$PW_CODEX" "$PW_ANTIGRAVITY" "$PW_KIMI" "$PW_UNIVERSAL"; do
+  assert_exists "$PW_FILE" "Playwright MCP written into ${PW_FILE#$TMPDIR/}"
+  assert_contains "$PW_FILE" '@playwright/mcp@latest' "the Playwright package in ${PW_FILE#$TMPDIR/}"
+  # Quoted on purpose: a pattern that starts with `--` would be read by grep as an option.
+  assert_contains "$PW_FILE" '"--isolated"' "the --isolated flag in ${PW_FILE#$TMPDIR/}"
+  assert_not_contains "$PW_FILE" '\{\{' "no template token left in ${PW_FILE#$TMPDIR/}"
+done
+assert_contains "$PW_CODEX" '\[mcp_servers\.playwright\]' "codex: the server under its own table"
+# The command follows the OS the suite runs on; the expectation is computed in the same node call.
+for PW_JSON in "$PW_CLAUDE" "$PW_UNIVERSAL"; do
+  PW_SHAPE=$(node -e "
+    const j = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'));
+    const e = j.mcpServers && j.mcpServers.playwright;
+    const win = process.platform === 'win32';
+    const ok = e && e.command === (win ? 'cmd' : 'npx')
+      && JSON.stringify(e.args.slice(0, win ? 2 : 0)) === JSON.stringify(win ? ['/c', 'npx'] : []);
+    process.stdout.write(ok ? 'ok' : 'bad:' + JSON.stringify(e));
+  " "$PW_JSON")
+  [[ "$PW_SHAPE" == "ok" ]] || { echo "Assertion failed: ${PW_JSON#$TMPDIR/} must start Playwright through npx (cmd /c npx on win32), got: $PW_SHAPE"; exit 1; }
+done
+
+# The wizard reads the real catalog: Playwright stays unchecked on a fresh install.
+PW_PRESELECT=$(cd "$ROOT_DIR" && node --input-type=module -e "
+  const { discoverMcpServers } = await import('./dist/core/mcp.js');
+  const servers = await discoverMcpServers('unity');
+  process.stdout.write(String(servers.get('playwright')?.preselect));
+" 2>/dev/null)
+if [[ "$PW_PRESELECT" != "false" ]]; then
+  echo "Assertion failed: the catalog's playwright entry should parse with preselect === false, got: $PW_PRESELECT"
+  exit 1
+fi
+
+# Grants: the executors get mcp__playwright__*, the planner and the review sidecar do not.
+# Every file below is in installedSkills / installedSubagents — run_update has no
+# --install-new, and without them the checks would have no object.
+PW_GRANTS_DIR="$TMPDIR/test-playwright-grants"
+mkdir -p "$PW_GRANTS_DIR"
+cat > "$PW_GRANTS_DIR/.unikit.json" << 'EOF'
+{
+  "version": "1.0.0",
+  "engine": "unity",
+  "engineBridges": {"selected": {}},
+  "mcp": { "servers": { "playwright": "playwright" } },
+  "agents": [
+    {
+      "id": "claude",
+      "skillsDir": ".claude/skills",
+      "subagentsDir": ".claude/agents",
+      "installedSkills": ["unikit-verify", "unikit-plan"],
+      "installedSubagents": ["unikit-implement-worker", "unikit-review-sidecar"]
+    }
+  ],
+  "rules": {
+    "installed": { "version": "1.0.0", "modules": { "code": { "core": [], "stack": [] } } }
+  }
+}
+EOF
+inject_fake_registry "$PW_GRANTS_DIR"
+run_update "$PW_GRANTS_DIR"
+PW_VERIFY="$PW_GRANTS_DIR/.claude/skills/unikit-verify/SKILL.md"
+PW_PLAN="$PW_GRANTS_DIR/.claude/skills/unikit-plan/SKILL.md"
+PW_WORKER="$PW_GRANTS_DIR/.claude/agents/unikit-implement-worker.md"
+PW_SIDECAR="$PW_GRANTS_DIR/.claude/agents/unikit-review-sidecar.md"
+for PW_INSTALLED in "$PW_VERIFY" "$PW_PLAN" "$PW_WORKER" "$PW_SIDECAR"; do
+  assert_exists "$PW_INSTALLED" "${PW_INSTALLED#$PW_GRANTS_DIR/} installed in the Playwright grants project"
+done
+assert_contains "$PW_VERIFY" 'mcp__playwright__' "unikit-verify carries the Playwright grant"
+assert_contains "$PW_WORKER" 'mcp__playwright__' "the implement worker carries the Playwright grant"
+assert_not_contains "$PW_PLAN" 'mcp__playwright__' "the planner gets no Playwright grant"
+assert_not_contains "$PW_SIDECAR" 'mcp__playwright__' "the review sidecar gets no Playwright grant"
+
+# Deselected again: the selection hash moves, the files are reinstalled and the grant is gone.
+node -e "
+  const fs = require('fs');
+  const config = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'));
+  config.mcp.servers = {};
+  fs.writeFileSync(process.argv[1], JSON.stringify(config, null, 2));
+" "$PW_GRANTS_DIR/.unikit.json"
+run_update "$PW_GRANTS_DIR"
+assert_not_contains "$PW_VERIFY" 'mcp__playwright__' "unikit-verify loses the Playwright grant once the server is deselected"
+assert_not_contains "$PW_WORKER" 'mcp__playwright__' "the implement worker loses the Playwright grant once the server is deselected"
+
+echo "  ✓ Playwright MCP: eight clients, npx (cmd /c on win32), unchecked by default, executors granted"
+
+# ─────────────────────────────────────────────────────
 # Test 14e: Unity CLI is the only default; detection independently checks PATH and the engine floor
 # ─────────────────────────────────────────────────────
 # The wizard asks `detectBridge` for every bridge to label it, without changing the default selection.

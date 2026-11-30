@@ -1336,7 +1336,7 @@ await group('BR-W3', async () => {
         .map(([fileId, entry]) => ({ fileId, fullName: entry.fullName, shortName: entry.fullName, isEngine: true, kind: entry.kind, order: entry.order }));
 
     assertEq('BR-W3', 'the catalog of unity lists the universal servers and the four bridges',
-        [...discovered.keys()].sort(), ['context7', 'coplay-unity-mcp', 'github', 'unity-biome-cli', 'unity-biome-mcp', 'unity-cli']);
+        [...discovered.keys()].sort(), ['context7', 'coplay-unity-mcp', 'github', 'playwright', 'unity-biome-cli', 'unity-biome-mcp', 'unity-cli']);
     assertEq('BR-W3', 'the bridges sort in the package order: the Unity CLI, the Biome CLI, the Biome MCP server, then Coplay',
         wizard.sortMcpChoices(bridges).map(bridge => bridge.fileId), ['unity-cli', 'unity-biome-cli', 'unity-biome-mcp', 'coplay-unity-mcp']);
     assertEq('BR-W3', 'a fresh Unity install checks only the CLI even without detection',
@@ -2071,6 +2071,61 @@ await group('C7-1', async () => {
         check(fs.existsSync(path.join(ROOT, rel)), `${rel} must exist to accept the grant`);
     }
     report('C7-1', 'Context7 is granted to verify, execute, the worker and the coordinator', scanned, violations);
+});
+
+// ── PWM: Playwright reaches the executors only and starts through npx ────────
+//
+// A wildcard, like an engine bridge: the vendor ships @latest and renames tools between releases, so a list of
+// names would rot. The recipients are the four executing skills and the two implement subagents; the planner, the
+// trap, the review sidecar and the game-design skills get nothing. On win32 the same command runs behind `cmd /c`
+// (configByPlatform.win32); every other OS falls back to `config`.
+
+const MIN_PLAYWRIGHT_CHECKS = 20;
+const PLAYWRIGHT_PACKAGE = '@playwright/mcp@latest';
+const PLAYWRIGHT_ISOLATED_FLAG = '--isolated';
+
+await group('PWM-1', async () => {
+    const violations = [];
+    let scanned = 0;
+    const check = (ok, message) => { scanned++; if (!ok) violations.push(message); };
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const card = JSON.parse(readRepo('mcp/universal/playwright.json'));
+    const grants = card['allowed-tools'] ?? {};
+    const skills = grants.skills ?? {};
+    const agents = grants.agents ?? {};
+    const wantSkills = ['unikit-execute', 'unikit-fix', 'unikit-implement', 'unikit-verify'];
+    const wantAgents = ['unikit-implement-coordinator', 'unikit-implement-worker'];
+
+    check(same(Object.keys(skills).sort(), wantSkills), `skill recipients are exactly ${wantSkills.join(', ')}, got ${Object.keys(skills).sort().join(', ')}`);
+    check(same(Object.keys(agents).sort(), wantAgents), `agent recipients are exactly ${wantAgents.join(', ')}, got ${Object.keys(agents).sort().join(', ')}`);
+    for (const [name, grant] of [...Object.entries(skills), ...Object.entries(agents)]) {
+        check(same(grant, ['*']), `${name} gets the wildcard and nothing else, got ${JSON.stringify(grant)}`);
+    }
+    for (const name of ['unikit-plan', 'unikit-bridge-trap']) check(skills[name] === undefined, `${name} gets no Playwright grant`);
+    check(agents['unikit-review-sidecar'] === undefined, 'the review sidecar gets no Playwright grant');
+    check(!Object.keys(skills).some(name => name.startsWith('unikit-gd-')), 'no game-design skill gets a Playwright grant');
+    for (const name of wantSkills) check(fs.existsSync(path.join(ROOT, 'skills', name, 'SKILL.md')), `skills/${name}/SKILL.md must exist to accept the grant`);
+    for (const name of wantAgents) check(fs.existsSync(path.join(ROOT, 'subagents', `${name}.md`)), `subagents/${name}.md must exist to accept the grant`);
+
+    const { discoverMcpServers } = await dist('core/mcp.js');
+    const { resolvePlatformConfig } = await dist('core/mcp-platform.js');
+    const entry = (await discoverMcpServers('unity')).get('playwright');
+    check(entry !== undefined, 'the catalog of unity discovers playwright');
+    if (entry !== undefined) {
+        check(entry.isEngine !== true, 'playwright is a universal server, not a bridge');
+        const win = resolvePlatformConfig(entry, 'win32');
+        check(win?.command === 'cmd' && same(win?.args?.slice(0, 2), ['/c', 'npx']), `win32 starts through cmd /c npx, got ${JSON.stringify(win)}`);
+        for (const platform of ['darwin', 'linux']) {
+            const config = resolvePlatformConfig(entry, platform);
+            check(config?.command === 'npx', `${platform} starts npx directly, got ${JSON.stringify(config)}`);
+            check(Array.isArray(config?.args) && config.args.includes(PLAYWRIGHT_PACKAGE) && config.args.includes(PLAYWRIGHT_ISOLATED_FLAG),
+                `${platform} runs ${PLAYWRIGHT_PACKAGE} ${PLAYWRIGHT_ISOLATED_FLAG}, got ${JSON.stringify(config?.args)}`);
+            check(same(win?.args?.slice(2), config?.args), `win32 and ${platform} pass the same arguments to npx`);
+        }
+    }
+    check(scanned >= MIN_PLAYWRIGHT_CHECKS, `only ${scanned} checks ran, expected at least ${MIN_PLAYWRIGHT_CHECKS}`);
+
+    report('PWM-1', 'Playwright is granted to the executors only and launches through npx (cmd /c on win32)', scanned, violations);
 });
 
 // ── RG: counters that used to be literals now follow the tree ────────────────

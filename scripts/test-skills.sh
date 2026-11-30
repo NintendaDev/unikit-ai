@@ -547,6 +547,31 @@ else
     fail "mcp/universal/github.json — missing or invalid JSON"
 fi
 
+# universal/playwright.json — browser automation, unchecked by default. The launch is
+# `npx @playwright/mcp@latest --isolated`; on win32 the same command behind `cmd /c`
+# (configByPlatform.win32): npx is npx.cmd there, and a client that spawns it without a
+# shell gets ENOENT.
+# The win32 tail must equal config.args byte for byte, or the two OSes drift apart.
+# Grants are pinned by PWM-1 in scripts/test-bridges.mjs.
+if [[ -f "$MCP_DIR/universal/playwright.json" ]] && validate_json "$MCP_DIR/universal/playwright.json"; then
+    PW_FIELDS=$(json_field "$MCP_DIR/universal/playwright.json" \
+      "(()=>{const w=[];const a=m.config&&m.config.args;const c=m.configByPlatform&&m.configByPlatform.win32;
+        if(m.key!=='playwright'||m.code!=='playwright')w.push('key-or-code');
+        if(!m.fullName||!m.shortName)w.push('names');
+        if(m.preselect!==false)w.push('preselect');
+        if(m.is_engine!==undefined||m.order!==undefined)w.push('is_engine-or-order');
+        if(!m.config||m.config.command!=='npx'||!Array.isArray(a)||!a.includes('@playwright/mcp@latest')||!a.includes('--isolated'))w.push('config');
+        if(!c||c.command!=='cmd'||!Array.isArray(c.args)||c.args[0]!=='/c'||c.args[1]!=='npx'||JSON.stringify(c.args.slice(2))!==JSON.stringify(a))w.push('win32');
+        return w.length?w.join(','):'ok'})()" 2>/dev/null || echo "read-error")
+    if [[ "$PW_FIELDS" == "ok" ]]; then
+        pass "mcp/universal/playwright.json (valid structure, key=playwright, preselect=false, npx --isolated, cmd /c on win32)"
+    else
+        fail "mcp/universal/playwright.json — expected key/code 'playwright', fullName, shortName, preselect: false, no is_engine/order, config npx @playwright/mcp@latest --isolated, configByPlatform.win32 cmd /c npx <same args> (bad: $PW_FIELDS)"
+    fi
+else
+    fail "mcp/universal/playwright.json — missing or invalid JSON"
+fi
+
 # unity/ — validate all MCP JSON files
 UNITY_MCP_COUNT=0
 for mcp_file in "$BRIDGES_DIR"/unity/*.json; do

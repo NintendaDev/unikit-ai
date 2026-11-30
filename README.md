@@ -358,6 +358,7 @@ UniKit AI works alongside any other AI framework - it uses its own config direct
 - [Author Telegram Channel](https://t.me/nintendadev_channel) - follow updates, roadmap previews, and dev blog posts
 - [Unity](https://unity.com) | [Godot](https://godotengine.org) | [Unreal Engine](https://www.unrealengine.com) - Supported game engines
 - [Context7](https://github.com/upstash/context7) - library documentation MCP server
+- [Playwright MCP](https://github.com/microsoft/playwright-mcp) - browser automation MCP server
 - [Claude Code](https://claude.ai/code) - Anthropic's AI coding agent
 - [Qwen Code](https://github.com/QwenLM/qwen-code) - Alibaba's AI coding agent
 - [OpenCode](https://opencode.ai) - Open-source AI coding agent

@@ -91,7 +91,7 @@ Two shapes worth calling out:
 | `engine` | Game engine identifier (`unity`, `godot`, `godot-net`, `unreal-engine-5`) |
 | `engineBridges.selected` | The selected engine bridges as `key → code` (an MCP-kind bridge: the vendor code it is registered under; a CLI-kind bridge: its binary). It is a **set**: any number of bridges. The **order** is not stored here - see [Bridge order, routing and the rule of a bridge](#bridge-order-routing-and-the-rule-of-a-bridge). A 2.x config kept the engine servers inside `mcp.servers`; `unikit-ai update` splits them - see [Migrating to 3.0.0](migration-3.0.0.md). |
 | `rulesRegistry` | Rules registry URL or local path. Defaults to the official `NintendaDev/unikit-ai-rules` URL. See [Rules Registry](rules-registry.md) for details. |
-| `mcp.servers` | Globally selected **universal** MCP servers (Context7, GitHub) as `key → code`. The **key** is the server's file id — the name of its JSON file under `mcp/universal/`, an internal identity that is never written anywhere else. The **value** is the vendor code UniKit registered that server under in the agent's settings file (`mcpServers.<code>`), stored per project because it is the only record of what was actually written. Configs written before 2.0.0 carry a bare `string[]` of file ids here and are converted on the next `unikit-ai init` / `unikit-ai update`. |
+| `mcp.servers` | Globally selected **universal** MCP servers (Context7, GitHub, Playwright) as `key → code`. The **key** is the server's file id — the name of its JSON file under `mcp/universal/`, an internal identity that is never written anywhere else. The **value** is the vendor code UniKit registered that server under in the agent's settings file (`mcpServers.<code>`), stored per project because it is the only record of what was actually written. Configs written before 2.0.0 carry a bare `string[]` of file ids here and are converted on the next `unikit-ai init` / `unikit-ai update`. |
 | `agents` | Array of installed agent configurations |
 | `agents[].id` | Agent identifier (`claude`) |
 | `agents[].skillsDir` | Where skills are installed |
@@ -329,7 +329,7 @@ The actualization mode sorts every leaf key of the template into one of six buck
 
 UniKit AI writes MCP server configuration into the file selected per agent: `.mcp.json` (Claude Code), `.codex/config.toml` (Codex CLI), `.cursor/mcp.json` (Cursor), `.qwen/settings.json` (Qwen Code), `opencode.json` (OpenCode), `.agents/mcp_config.json` (Antigravity), `.kimi-code/mcp.json` (Kimi Code), or `.mcp.json` (Universal / Other - the same file Claude Code uses, written by the same writer).
 
-The catalog has two parts. **Universal servers** (Context7, GitHub) live in `mcp/universal/` and are the first group of checkboxes in the wizard. **Engine bridges** live in `engine-bridges/<engine>/` and are the second group: an engine bridge is either an MCP server (kind `mcp`) or a command line (kind `cli`: the Unity CLI and the Unity Biome CLI today). A bridge of kind `cli` has **no entry** in any settings file; the rest of this page, up to [the Unity CLI](#unity-cli-order-1-kind-cli), is about servers that do.
+The catalog has two parts. **Universal servers** (Context7, GitHub, Playwright) live in `mcp/universal/` and are the first group of checkboxes in the wizard. **Engine bridges** live in `engine-bridges/<engine>/` and are the second group: an engine bridge is either an MCP server (kind `mcp`) or a command line (kind `cli`: the Unity CLI and the Unity Biome CLI today). A bridge of kind `cli` has **no entry** in any settings file; the rest of this page, up to [the Unity CLI](#unity-cli-order-1-kind-cli), is about servers that do.
 
 Every server carries two names, and keeping them apart is what the rest of this section rests on:
 
@@ -463,7 +463,7 @@ It ships a rules tree: what UniKit AI has measured about this server and could n
 
 Relatedly, the tool listing is not a permission boundary. While a project is open with the addon enabled, the local daemon serves any process on the machine that can read the control token from the current user's profile, and nothing on that path asks for approval — the same trust boundary as any other local developer tool that exposes a running editor. This is a property of the product rather than of UniKit AI, and it is written here only because a list of fourteen names reads like a limit and is not one.
 
-This is the only config using [`configByPlatform`](#per-platform-configs) — its binary is an absolute path that differs on each OS. Its `env` objects are empty on purpose: the catalog arrives whole at connect time with full schemas, so there is no gating to lift and no variable this integration needs — the asymmetry with the flag Biome carries is a difference between the two servers, not an omission here.
+This is the only engine bridge using [`configByPlatform`](#per-platform-configs) — its binary is an absolute path that differs on each OS. Its `env` objects are empty on purpose: the catalog arrives whole at connect time with full schemas, so there is no gating to lift and no variable this integration needs — the asymmetry with the flag Biome carries is a difference between the two servers, not an omission here.
 
 #### GDAI Godot MCP (`order: 2`, paid)
 
@@ -587,7 +587,7 @@ The first write has to be right: an entry already standing under our code is kep
 
 `config` (and each `configByPlatform` variant) may carry an `env` block, handed to the server process verbatim; the path tokens below expand inside its values too. UniKit AI uses it for exactly one thing today — see [`UNITY_MCP_NO_GATING`](#unity-biome-mcp-order-3) above.
 
-`config` may also carry **`_comment` as its last field**: a one-line hint addressed to whoever opens their own settings file. Every writer carries it through verbatim — Codex because it copies fields it does not recognise, OpenCode through a passthrough naming the key explicitly, since that writer assembles its output from a whitelist and would otherwise drop it. Nothing reads the value: no consumer changes behaviour depending on whether it is present, absent, or says something else entirely. The key is pinned to the `MCP_COMMENT_KEY` constant by a guard in `scripts/test-skills.sh` Part 5b, so the data and the writer cannot drift apart. [Context7](#context7) and [GitHub](#github) use it today.
+`config` may also carry **`_comment` as its last field**: a one-line hint addressed to whoever opens their own settings file. Every writer carries it through verbatim — Codex because it copies fields it does not recognise, OpenCode through a passthrough naming the key explicitly, since that writer assembles its output from a whitelist and would otherwise drop it. Nothing reads the value: no consumer changes behaviour depending on whether it is present, absent, or says something else entirely. The key is pinned to the `MCP_COMMENT_KEY` constant by a guard in `scripts/test-skills.sh` Part 5b, so the data and the writer cannot drift apart. [Context7](#context7), [GitHub](#github) and [Playwright](#playwright) use it today.
 
 **`docs` replaced a hand-written `instruction` field, and the removal is deliberate.** That field restated the vendor's own documentation, which is how it came to carry a measured-false claim about how much of the catalog was reachable. A URL rots more slowly than prose, and when it finally dies it answers 404 loudly instead of walking you through outdated steps in silence. The install facts themselves — engine version, prerequisites, plugin setup — belong to the vendor and are deliberately not mirrored here. A server that needs no setup at all simply omits `docs.repo` and contributes no line.
 
@@ -623,6 +623,8 @@ A catalog JSON may name the skills and subagents that receive its tools. For an 
 #### Per-platform configs
 
 `configByPlatform` wins when it has an entry for the current platform; otherwise the plain `config` is used. A platform outside the three known ids therefore falls back to `config` — and a server that has neither is skipped with a warning rather than failing the install.
+
+Two catalog entries use it, for two different reasons. [Fennara](#fennara-godot-ai-order-1-free) ships only `configByPlatform`, because its binary is a different absolute path on each OS. [Playwright](#playwright) ships a plain `config` and one `win32` variant that wraps the same `npx` command in `cmd /c`; macOS and Linux fall back to `config`.
 
 Two path tokens are expanded recursively through the selected config (in `command`, in any `args` element, in `env` values):
 
@@ -729,6 +731,36 @@ GitHub's official remote MCP server, offered in the wizard next to Context7 and 
 **Antigravity** documents no syntax for referencing an environment variable, so its settings file gets the placeholder `YOUR_GITHUB_PAT`. Replace it with the token yourself — and never commit `.agents/mcp_config.json` once it holds the token. `init` says so in the summary.
 
 **An older `github` entry is kept as it is.** An entry you wrote by hand, or one another tool left under the `github` key (a local `npx` server with a different token variable, a literal token), is not rewritten — the same rule that keeps a key you typed into Context7. `init` and `update` warn about it with a line ending in `does not match the catalog`, without printing its value: delete the entry and run `unikit-ai init` again.
+
+### Playwright
+
+```json
+{
+  "command": "npx",
+  "args": ["@playwright/mcp@latest", "--isolated"]
+}
+```
+
+On Windows (`configByPlatform.win32`):
+
+```json
+{
+  "command": "cmd",
+  "args": ["/c", "npx", "@playwright/mcp@latest", "--isolated"]
+}
+```
+
+Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) server lets the agent drive a real browser: open a page, click, type, read the console and take screenshots, working from the page's accessibility snapshot. In a game project, that means the web build: a Unity WebGL build or a Godot Web export served locally, or a web interface around the game. The wizard offers it next to Context7 and GitHub, **unchecked by default** (`preselect: false`). It runs on Node.js, it needs a browser, and not every game has a web build.
+
+**What is granted.** Every tool (`*`) goes to `/unikit-implement`, `/unikit-fix`, `/unikit-execute`, `/unikit-verify` and to the implement worker and coordinator. The grant is a wildcard rather than a list because the server starts as `@latest` and its tool names change between releases, so a list would go stale. The planner, the review sidecar, `/unikit-bridge-trap` and the game-design skills get nothing. The skills do not name the server. The grant makes its tools available, and the agent uses them when a task needs a browser.
+
+**`--isolated`.** The browser profile lives in memory and is dropped when the browser closes, so two agent sessions never compete for one profile directory on disk. Without the flag, the second session fails with `Browser is already in use … use --isolated`. The price is that logins and cookies do not outlive the session. To keep them, remove `--isolated` from the entry in your settings file. `update` leaves an edited entry alone (rule 3 of [What UniKit writes into your settings file](#what-unikit-writes-into-your-settings-file)).
+
+**Windows.** On native Windows, the entry is written as `cmd /c npx …`. There, `npx` is a batch file (`npx.cmd`), and a program that starts it without a shell gets `ENOENT`: a Node.js `spawn('npx')` fails this way, while `spawn('cmd', ['/c', 'npx', …])` starts. With the wrapper, the command starts whether or not a client uses a shell. Every agent gets the same wrapped command. It has been checked from Node.js and from a shell (`cmd /c npx @playwright/mcp@latest --help`) but not inside each client. macOS and Linux get the plain `npx` command.
+
+**`@latest`.** npx fetches the newest release on each start. An entry already in your settings file is never rewritten, so when the catalog later changes the command (another flag, a pinned version), delete the `playwright` entry and run `unikit-ai update` to pick up the change.
+
+**Requirements.** The server needs Node.js 20 or newer on `PATH`. It uses the installed Google Chrome by default (the `chrome` channel). If Chrome is missing, the server's error names the command that installs a browser for it: `npx @playwright/mcp install-browser chrome`. When the server is selected, `init` prints one line pointing at the vendor's README.
 
 ## Rules Manifest
 
