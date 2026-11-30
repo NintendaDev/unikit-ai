@@ -2,7 +2,7 @@
   "key": "coplay-unity-mcp",
   "code": "UnityMCP",
   "is_engine": true,
-  "order": 3,
+  "order": 4,
   "fullName": "Coplay Unity MCP (Unity 2021.3 LTS+)",
   "shortName": "Coplay Unity MCP",
   "docs": {

@@ -3005,7 +3005,8 @@ assert_contains "$CLI_BRIDGE_MANIFEST" '^\| catalog tags \| `unity command --pro
 assert_contains "$CLI_BRIDGE_MANIFEST" '^\| catalog tag \| `unity command --project-path .* --tag <tag>` \|$' "cli bridge: the tag form takes the tag last"
 assert_contains "$CLI_BRIDGE_MANIFEST" '^\| probe version \| read the entry `unity-biome-mcp` in the MCP settings files of this project' "cli bridge: the MCP bridge reads its version from the settings files"
 assert_contains "$CLI_BRIDGE_MANIFEST" '^\| floor \| CLI >= 1\.1\.0; package >= 1\.0\.1; engine >= 6000\.0 \|$' "cli bridge: the floors of the card"
-assert_not_contains "$CLI_BRIDGE_MANIFEST" '^## Not selected$' "cli bridge: nothing is left unselected, so no such section"
+assert_contains "$CLI_BRIDGE_MANIFEST" '^\| unity-biome-cli \| .* \| `ubiome version` \|$' "cli bridge: the Biome command line, not selected, is offered with its probe"
+assert_not_contains "$CLI_BRIDGE_MANIFEST" '^\| unity-cli \| .* \| `unity --version` \|$' "cli bridge: ...and the selected Unity CLI is not"
 
 # The CLI registers nothing: the settings file names Biome and not the CLI.
 CLI_BRIDGE_KEYS=$(node -e "
@@ -3060,6 +3061,91 @@ if [[ "$(sha_of "$CLI_BRIDGE_SKILL")" == "$CLI_BRIDGE_SKILL_SHA" ]]; then
   exit 1
 fi
 echo "  ✓ engine-bridges: a CLI bridge is described in BRIDGES.md and registers nothing; order is no installed byte; the unselected CLI is offered with its probe"
+
+# ─────────────────────────────────────────────────────
+# Test 15c: both Biome bridges beside the Unity CLI — the command line of Biome gets its block, its tree and the
+# second place of the package order, and registers nothing
+# ─────────────────────────────────────────────────────
+# The command line of Biome reaches the plugin over TCP, addressed by --port <port> from the port file of the
+# project; its card goes second in the package order (Unity CLI 1, Biome CLI 2, Biome MCP 3, Coplay 4), and a
+# first run writes that order into .unikit/bridges.yaml. Like the Unity CLI it has no entry in any settings file.
+
+BIOME_CLI_DIR="$TMPDIR/test-biome-cli-bridge"
+mkdir -p "$BIOME_CLI_DIR"
+cat > "$BIOME_CLI_DIR/.unikit.json" << 'EOF'
+{
+  "version": "3.0.0",
+  "engine": "unity",
+  "mcp": { "servers": {} },
+  "engineBridges": { "selected": { "unity-cli": "unity", "unity-biome-cli": "ubiome", "unity-biome-mcp": "unity-biome-mcp" } },
+  "agents": [
+    {
+      "id": "claude",
+      "skillsDir": ".claude/skills",
+      "subagentsDir": ".claude/agents",
+      "installedSkills": ["unikit-implement", "unikit-verify"],
+      "installedSubagents": []
+    }
+  ],
+  "rules": {
+    "installed": { "version": "1.0.0", "modules": { "code": { "core": [], "stack": [] } } }
+  }
+}
+EOF
+inject_fake_registry "$BIOME_CLI_DIR"
+seed_rule "$BIOME_CLI_DIR" unity core "$CORE_RULE_UNITY_CODE_STYLE"
+run_update "$BIOME_CLI_DIR"
+
+BIOME_CLI_BASE="$BIOME_CLI_DIR/.unikit/system/engine-bridges"
+BIOME_CLI_MANIFEST="$BIOME_CLI_BASE/BRIDGES.md"
+assert_exists "$BIOME_CLI_MANIFEST" "biome cli bridge: BRIDGES.md is delivered"
+assert_contains "$BIOME_CLI_MANIFEST" '^\| 1 \| unity-cli \| cli \|$' "biome cli bridge: the default order puts the Unity CLI first"
+assert_contains "$BIOME_CLI_MANIFEST" '^\| 2 \| unity-biome-cli \| cli \|$' "biome cli bridge: ...the Biome command line second"
+assert_contains "$BIOME_CLI_MANIFEST" '^\| 3 \| unity-biome-mcp \| mcp \|$' "biome cli bridge: ...and the Biome MCP server third"
+UCLI_BLOCK_AT=$(grep -n '^## unity-cli$' "$BIOME_CLI_MANIFEST" | head -1 | cut -d: -f1)
+BCLI_BLOCK_AT=$(grep -n '^## unity-biome-cli$' "$BIOME_CLI_MANIFEST" | head -1 | cut -d: -f1)
+BMCP_BLOCK_AT=$(grep -n '^## unity-biome-mcp$' "$BIOME_CLI_MANIFEST" | head -1 | cut -d: -f1)
+if [[ -z "$UCLI_BLOCK_AT" || -z "$BCLI_BLOCK_AT" || -z "$BMCP_BLOCK_AT" || "$UCLI_BLOCK_AT" -ge "$BCLI_BLOCK_AT" || "$BCLI_BLOCK_AT" -ge "$BMCP_BLOCK_AT" ]]; then
+  echo "Assertion failed: the blocks must go unity-cli, unity-biome-cli, unity-biome-mcp (got $UCLI_BLOCK_AT / $BCLI_BLOCK_AT / $BMCP_BLOCK_AT)"
+  exit 1
+fi
+assert_contains "$BIOME_CLI_MANIFEST" '^\| call \| `ubiome call <command> \[<key>=<value> \.\.\.\] --port <port>` \|$' "biome cli bridge: the call form ends with the port slot"
+assert_contains "$BIOME_CLI_MANIFEST" '^\| probe version \| `ubiome version` \|$' "biome cli bridge: the version probe"
+assert_contains "$BIOME_CLI_MANIFEST" '^\| floor \| CLI >= 3\.0\.3; engine >= 6000\.0 \|$' "biome cli bridge: the floors of the card"
+assert_contains "$BIOME_CLI_MANIFEST" '^\| status \| `ubiome call get_capabilities --port <port>` \|$' "biome cli bridge: the status form reads the capabilities"
+assert_contains "$BIOME_CLI_MANIFEST" '^\| rules \| \.unikit/system/engine-bridges/unity-biome-cli/INDEX\.md \|$' "biome cli bridge: BRIDGES.md points to the tree"
+assert_contains "$BIOME_CLI_MANIFEST" '^\| verification \| \.unikit/system/engine-bridges/unity-biome-cli/verification\.md \|$' "biome cli bridge: ...and to the calibration"
+assert_contains "$BIOME_CLI_MANIFEST" '^\| guide \| \.unikit/memory/code/stack/unity-biome-cli\.md ' "biome cli bridge: the guide row names the stack rule of the bridge"
+assert_not_contains "$BIOME_CLI_MANIFEST" '^## Not selected$' "biome cli bridge: every bridge with a probe is selected (Coplay has none), so no such section"
+assert_exists "$BIOME_CLI_BASE/unity-biome-cli/INDEX.md" "biome cli bridge: the rules tree is delivered"
+assert_exists "$BIOME_CLI_BASE/unity-biome-cli/verification.md" "biome cli bridge: ...with its gate calibration"
+assert_contains "$BIOME_CLI_BASE/unity-biome-cli/INDEX.md" '^\| bridge \| unity-biome-cli \|$' "biome cli bridge: the tree carries the stamp of its bridge (INDEX)"
+assert_contains "$BIOME_CLI_BASE/unity-biome-cli/verification.md" '^\| bridge \| unity-biome-cli \|$' "biome cli bridge: ...and the calibration"
+
+# The command line registers nothing: the settings file names the Biome MCP server and not ubiome.
+BIOME_CLI_KEYS=$(node -e "
+  const fs = require('fs'); const f = process.argv[1];
+  const j = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { mcpServers: {} };
+  process.stdout.write(Object.keys(j.mcpServers || {}).sort().join(','));
+" "$BIOME_CLI_DIR/.mcp.json")
+if [[ "$BIOME_CLI_KEYS" != *"unity-biome-mcp"* || "$BIOME_CLI_KEYS" == *"ubiome"* ]]; then
+  echo "Assertion failed: .mcp.json should hold the Biome MCP entry and none for ubiome, got: $BIOME_CLI_KEYS"
+  exit 1
+fi
+
+# The first run writes the package order of the set into the order file.
+BIOME_ORDER="$BIOME_CLI_DIR/.unikit/bridges.yaml"
+assert_exists "$BIOME_ORDER" "biome cli bridge: the order file is created"
+UCLI_ORDER_AT=$({ grep -n '^  - unity-cli$' "$BIOME_ORDER" || true; } | head -1 | cut -d: -f1)
+BCLI_ORDER_AT=$({ grep -n '^  - unity-biome-cli$' "$BIOME_ORDER" || true; } | head -1 | cut -d: -f1)
+BMCP_ORDER_AT=$({ grep -n '^  - unity-biome-mcp$' "$BIOME_ORDER" || true; } | head -1 | cut -d: -f1)
+if [[ -z "$UCLI_ORDER_AT" || -z "$BCLI_ORDER_AT" || -z "$BMCP_ORDER_AT" || "$UCLI_ORDER_AT" -ge "$BCLI_ORDER_AT" || "$BCLI_ORDER_AT" -ge "$BMCP_ORDER_AT" ]]; then
+  echo "Assertion failed: bridges.yaml should list unity-cli, unity-biome-cli, unity-biome-mcp in this order (got $UCLI_ORDER_AT / $BCLI_ORDER_AT / $BMCP_ORDER_AT)"
+  cat "$BIOME_ORDER"
+  exit 1
+fi
+assert_system_tree "$BIOME_CLI_DIR" yes "system tree matches the variable registry (both Biome bridges)"
+echo "  ✓ engine-bridges: the Biome command line takes the second place of the package order, gets its block and its tree, and registers nothing"
 
 # ─────────────────────────────────────────────────────
 # Test 16: the references skill is delivered with its grants, and Context7 reaches the executors that
