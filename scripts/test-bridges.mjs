@@ -836,7 +836,11 @@ await group('BR-10d', async () => {
 
     scanned++;
     if (step.length === 0 || !plan.includes('### Step 4.6')) violations.push('SKILL.md: Step 4.6 is not found');
-    for (const anchor of ['A bridge that was not read makes the union incomplete', 'unknown is not no', '`catalog list` row', 'this bridge is not read']) {
+    // The WARN line names a form the installed CLI does not accept (the card does not fit it), the INFO line every
+    // other failure of the listing; both end in `this bridge is not read`, so each line is pinned by its own head.
+    for (const anchor of ['A bridge that was not read makes the union incomplete', 'unknown is not no', '`catalog list` row', 'this bridge is not read',
+        'The `Notes:` of its block in `BRIDGES.md`', 'WARN [plan] <bridge>: the CLI does not accept the catalog list form',
+        'INFO [plan] <bridge>: the editor did not answer; this bridge is not read']) {
         scanned++;
         if (!step.includes(anchor)) violations.push(`Step 4.6: "${anchor}" is missing`);
     }
@@ -1028,14 +1032,16 @@ await group('GV-4', async () => {
 //
 // A test run through this bridge ends in ways that look alike in a table and are not: a play mode part started
 // in the background under a success flag, a synchronous run lost to a timeout whose result is kept nowhere, a
-// default output that keeps one summary line. The tree says so in capability words (no command names). The word
-// `tests` is not one of the 12 areas of a Check row (ED-14, RT-7), so the two rows are filed under `transport`.
+// short form of the answer that keeps the count of failures and drops their text (the measurement of 2026-11-29
+// replaced the one-summary-line default of the early betas). The tree says so in capability words (no command
+// names). The word `tests` is not one of the 12 areas of a Check row (ED-14, RT-7), so the two rows are filed
+// under `transport`.
 
 const UNITY_CLI_TREE = 'engine-bridges/unity/rules/unity-cli';
 const UT_TESTS_ROW_PHRASES = ['half result', 'started in the background', 'kept nowhere'];
 const UT_CHECK_ROWS = [
     { id: 'transport-2', area: 'transport', phrases: ['in the background', 'keeps no result'] },
-    { id: 'transport-3', area: 'transport', phrases: ['summary line', 'a part started in the background'] },
+    { id: 'transport-3', area: 'transport', phrases: ['drops their text', 'a part started in the background'] },
 ];
 
 await group('UT-1', async () => {
@@ -1064,6 +1070,86 @@ await group('UT-2', async () => {
         }
     }
     report('UT-2', 'the Unity CLI Check table keeps the rows for a timed-out test call and for reading a test answer whole', UT_CHECK_ROWS.length, violations);
+});
+
+// ── UT-3: the Unity CLI tree follows the measurement of 2026-11-29 (CLI 1.1.0, package 1.0.1) ──
+//
+// A test run on an unsaved scene opens a modal save dialog that holds every call until its timeout, and when
+// nobody answers the run cancels itself and the unsaved changes are gone; a read queued behind a run can describe
+// the temporary scene of the test runner; a queued call waits as long as its own timeout allows, nothing refuses
+// it after a minute; the compile answer did not lag behind; a filter that matches no test is refused. A file of
+// the tree that is missing is a violation, not a skip.
+
+const UT3_SCENE4_PHRASES = ['modal save dialog', 'cancels itself', "the user's answer"];
+
+await group('UT-3', async () => {
+    const violations = [];
+    let scanned = 0;
+    const readTree = (name) => {
+        scanned++;
+        const file = `${UNITY_CLI_TREE}/${name}`;
+        try {
+            return fs.readFileSync(path.join(ROOT, file), 'utf8');
+        } catch {
+            violations.push(`${file}: not found`);
+            return null;
+        }
+    };
+    // The body of one `## ` section: from the line after its heading to the next `## ` heading; `null` without the heading.
+    const sectionOf = (text, heading) => {
+        const lines = text.split('\n');
+        const start = lines.indexOf(heading);
+        if (start < 0) return null;
+        const rest = lines.slice(start + 1);
+        const end = rest.findIndex((line) => line.startsWith('## '));
+        return rest.slice(0, end < 0 ? rest.length : end).join('\n');
+    };
+    const indexFile = `${UNITY_CLI_TREE}/INDEX.md`;
+    const verificationFile = `${UNITY_CLI_TREE}/verification.md`;
+    const index = readTree('INDEX.md');
+    const verification = readTree('verification.md');
+
+    if (index !== null) {
+        const rows = index.split('\n').map(tableCells).filter((cells) => cells !== null);
+        scanned++;
+        const scene4 = rows.find((cells) => cells[0] === 'scene-4');
+        if (scene4 === undefined) violations.push(`${indexFile}: no Check row scene-4`);
+        else {
+            for (const phrase of UT3_SCENE4_PHRASES) {
+                if (!(scene4[2] ?? '').includes(phrase)) violations.push(`${indexFile}: scene-4 lost "${phrase}"`);
+            }
+        }
+        scanned++;
+        const scene5 = rows.find((cells) => cells[0] === 'scene-5');
+        if (scene5 === undefined) violations.push(`${indexFile}: no Check row scene-5 (a read queued behind a test run)`);
+        else {
+            if (scene5[1] !== 'scene') violations.push(`${indexFile}: scene-5 is filed under "${scene5[1]}", expected "scene"`);
+            if (!(scene5[2] ?? '').includes('temporary scene')) violations.push(`${indexFile}: scene-5 lost "temporary scene"`);
+        }
+        scanned++;
+        const lane = sectionOf(index, '## Lane');
+        if (lane === null) violations.push(`${indexFile}: no ## Lane section`);
+        else {
+            if (!lane.includes('as long as its own timeout allows')) violations.push(`${indexFile}: ## Lane lost "as long as its own timeout allows"`);
+            if (lane.includes('more than a minute')) violations.push(`${indexFile}: ## Lane still refuses a call after "more than a minute"`);
+        }
+        scanned++;
+        const irreversible = sectionOf(index, '## Irreversible');
+        if (irreversible === null) violations.push(`${indexFile}: no ## Irreversible section`);
+        else if (!irreversible.includes('a test run on an unsaved scene')) violations.push(`${indexFile}: ## Irreversible lost "a test run on an unsaved scene"`);
+    }
+    for (const [file, text] of [[indexFile, index], [verificationFile, verification]]) {
+        if (text === null) continue;
+        scanned++;
+        if (text.includes('lags one compile behind')) violations.push(`${file}: still says the compilation-failed field "lags one compile behind"`);
+    }
+    if (verification !== null) {
+        scanned++;
+        const tests = verification.split('\n').filter((line) => line.startsWith('| tests |'));
+        if (tests.length !== 1) violations.push(`${verificationFile}: ${tests.length} rows start with "| tests |", expected exactly one`);
+        else if (!tests[0].includes('matches nothing')) violations.push(`${verificationFile}: the tests row lost "matches nothing"`);
+    }
+    report('UT-3', 'the Unity CLI tree follows the measurement of 2026-11-29: the unsaved-scene dialog, the temporary scene, the lane, the compile answer, the empty filter', scanned, violations);
 });
 
 // ── BR-2b: the cli kind stays inside the points of the adapter ───────────────
@@ -1156,13 +1242,16 @@ await group('BR-2d', async () => {
 
 // ── BR-2c: the Unity CLI card keeps the forms that were measured, not the ones that were documented ──
 //
-// Three forms of the beta.14 documentation failed on a live editor (a tsv listing with --quiet answers
-// with nothing and exit 0, the package probe by `pipeline list` takes no project path, the skill of
-// the package left the package), and the card holds the measured replacements. These checks keep a
-// later edit from walking back to the documented shape.
+// Measured on CLI 1.1.0 and package 1.0.1 on 2026-11-29, the floors of the card. The whole-catalog
+// command of the early betas is gone (1.0.0-beta.15), so the planner lists the catalog through
+// `command --detail compact` and holds that grant and no broader one. A tsv listing with --quiet keeps
+// its rows and gets a header built by the CLI; the call form asks for json, because ndjson with --quiet
+// answers a failure with data: null; the package is installed and upgraded with --no-skill, or the CLI
+// installs its own skill for the agent. The package probe reads a project file (`pipeline list` takes
+// no project path). These checks keep a later edit from walking back to a shape nobody measured.
 
 const UNITY_CLI_CARD = 'engine-bridges/unity/unity-cli.json';
-const MIN_CARD_CHECKS = 17;
+const MIN_CARD_CHECKS = 33;
 
 await group('BR-2c', async () => {
     const { parseMcpServerEntry } = await dist('core/mcp-schema.js');
@@ -1186,7 +1275,8 @@ await group('BR-2c', async () => {
     check(forms.filter(([key]) => key !== 'version').every(([, form]) => form.includes('--project-path')), 'every form but the version probe carries --project-path');
     check(cli.shells.every(shell => shell === 'Bash' || shell === 'PowerShell'), 'the shells are Bash and PowerShell only');
     check(semver.valid(requires?.cli) !== null && semver.valid(requires?.package) !== null, 'the floors of the CLI and the package are full versions');
-    check(String(requires?.package).includes('-exp.'), 'the package floor keeps its prerelease part');
+    check(semver.valid(requires?.cli) !== null && semver.valid(requires?.package) !== null
+        && semver.gte(requires.cli, '1.1.0') && semver.gte(requires.package, '1.0.1'), 'the floors are the measured versions (CLI 1.1.0, package 1.0.1)');
     check(detect?.binary === cli.binary, 'the detected binary is the called binary');
 
     const verbs = Object.values(raw['allowed-tools']?.skills ?? {}).flat();
@@ -1194,21 +1284,43 @@ await group('BR-2c', async () => {
     check(!verbs.some(verb => verb.startsWith('pipeline')), 'no grant for the pipeline verbs (install changes the project, list reads every open project of the machine)');
     check(forms.every(([, form]) => !form.includes('memory/code') && form === form.trim()), 'no form points into the rules memory or carries trailing space');
 
-    check(forms.filter(([, form]) => form.includes('--format tsv')).every(([, form]) => !form.includes('--quiet')), 'no tsv form carries --quiet (the rows vanish, exit 0)');
+    const tsvForms = forms.filter(([, form]) => form.includes('--format tsv'));
+    check(tsvForms.length > 0 && tsvForms.every(([, form]) => form.includes('--quiet')), 'every tsv form carries --quiet (the CLI builds the table with a header, stderr stays empty)');
     check(cli.forms.groups?.includes('--detail groups') === true && cli.forms.group !== undefined && !cli.forms.group.includes('--detail'), 'groups lists with --detail groups, group lists without --detail');
     check(cli.forms.compile?.includes('--timeout') === true && !cli.forms.compile.includes('--strict'), 'compile takes --timeout and not --strict');
     check(cli.forms.ready?.includes('--until-ready') === true, 'ready waits with --until-ready');
     check(cli.probes?.package !== undefined && !path.isAbsolute(cli.probes.package.file) && !cli.forms.status?.includes('pipeline list'), 'the package version is read from a project file, not asked of a command');
-    check(typeof cli.forms.list === 'string' && cli.forms.list.startsWith('unity list '), 'the planner has a whole-catalog listing form');
+    check(typeof cli.forms.list === 'string' && cli.forms.list.startsWith('unity command --detail compact ')
+        && cli.forms.list.includes('--format tsv') && cli.forms.list.includes('--quiet'), 'the planner has a whole-catalog listing form that begins with the words of its grant');
+    const planner = raw['allowed-tools']?.skills?.['unikit-plan'];
+    check(Array.isArray(planner) && planner.length === 1 && planner[0] === 'command --detail compact', 'the planner holds exactly the compact listing, never the whole command verb');
     check(cli.forms.tags !== undefined && cli.forms.tags.endsWith('--tags') && cli.forms.tag !== undefined && cli.forms.tag.endsWith('--tag <tag>'), 'tags lists with --tags, and tag takes the tag last');
     check(!cli.forms.tags?.includes('--detail') && !cli.forms.tag?.includes('--detail'), 'neither the tags form nor the tag form asks for a detail level');
-    check((cli.notes ?? []).some(note => note.includes('answers with an empty result')), 'a note says that a tag or a group that is not in the listing answers empty, without an error');
-    // 2026-10-27, measured on a live editor: a call that names no --format answers one summary line, and the
-    // text of a refusal or of a failed test is only in the ndjson answer; right after a compile the status
-    // forms can answer STATUS_BLOCKED_BY_DIALOG for the reload dialog of the editor itself.
-    check(cli.forms.call?.includes('--format ndjson') === true, 'the call form asks for ndjson (the default table keeps one summary line)');
-    check((cli.notes ?? []).some(note => note.includes('names no --format')), 'a note says why the call form carries --format ndjson');
-    check((cli.notes ?? []).some(note => note.includes('STATUS_BLOCKED_BY_DIALOG') && note.includes('ready form')), 'a note says that STATUS_BLOCKED_BY_DIALOG after a compile is answered by the ready form again');
+    const notes = cli.notes ?? [];
+    const noteHas = (...phrases) => notes.some(note => phrases.every(phrase => note.includes(phrase)));
+    check(noteHas('answers with an empty result', 'the header row and no command under it'), 'a note says that a tag that is not in the listing answers empty (the header row only), without an error');
+    check(noteHas('a group that is not in its listing answers exit 13'), 'a note says that a group that is not in the listing answers exit 13');
+    // 2026-11-29, measured on CLI 1.1.0 and package 1.0.1: the json call form answers the command's own value,
+    // and a failed test keeps its message and stack trace; ndjson with --quiet (and --result-only) answers a
+    // failure with data: null. A call held by a modal dialog exits 18; exit 13 also answers a target the
+    // editor could not resolve, and the call form gives the reason on stderr with no error code; a parameter
+    // spelled other than its schema (hyphens in package 1.0.1) is refused with exit 2; the status form can
+    // report STATUS_PIPELINE_LOAD_PENDING with exit 0.
+    check(cli.forms.call?.includes('--format json') === true && cli.forms.call.includes('--quiet') && !cli.forms.call.includes('ndjson'),
+        'the call form asks for json with --quiet, never ndjson');
+    check(noteHas('data: null'), 'a note says why the call form keeps --format json (ndjson with --quiet answers a failure with data: null)');
+    check(noteHas('STATUS_BLOCKED_BY_DIALOG', 'ready form'), 'a note says that STATUS_BLOCKED_BY_DIALOG after a compile is answered by the ready form again');
+    check(noteHas('exits 18 with EDITOR_BLOCKED_BY_DIALOG'), 'a note says that a call held by a modal dialog exits 18');
+    check(noteHas('exit 13 does not mean that the command is missing', 'no error code'), 'a note says that exit 13 also answers a target the editor could not resolve, and that the call form gives the reason on stderr with no error code');
+    check(noteHas('Did you mean'), 'a note says that a parameter is written as its schema names it (another spelling is refused with exit 2)');
+    check(noteHas('does not accept the form'), 'a note says what exit 2 of a listing means (the card does not fit the installed CLI)');
+    check(noteHas('an error for the available when row'), 'a note says that STATUS_PIPELINE_LOAD_PENDING with exit 0 is an error for the available when row');
+    check(noteHas('Measured on CLI 1.1.0 and package 1.0.1', 'detail parameter'), 'a note names the measured versions and asks to list the commands with a detail parameter again');
+    check(!notes.some(note => note.includes('Never put --quiet') || note.includes('names no --format')), 'no note keeps the facts of the early betas (no --quiet on tsv, the summary-line default)');
+    const setupRuns = (entry.setup ?? []).map(line => line.run);
+    const pipelineRuns = setupRuns.filter(run => run.includes('pipeline install') || run.includes('pipeline upgrade'));
+    check(setupRuns.some(run => run.includes('pipeline install')) && setupRuns.some(run => run.includes('pipeline upgrade'))
+        && pipelineRuns.every(run => run.includes('--no-skill')), 'the setup lines install and upgrade the package with --no-skill');
     check(scanned >= MIN_CARD_CHECKS, `only ${scanned} checks ran, expected at least ${MIN_CARD_CHECKS}`);
 
     report('BR-2c', 'the Unity CLI card keeps the measured forms', scanned, violations);
@@ -1223,12 +1335,238 @@ await group('BR-W3', async () => {
     const bridges = [...discovered].filter(([, entry]) => entry.isEngine)
         .map(([fileId, entry]) => ({ fileId, fullName: entry.fullName, shortName: entry.fullName, isEngine: true, kind: entry.kind, order: entry.order }));
 
-    assertEq('BR-W3', 'the catalog of unity lists the universal servers and the three bridges',
-        [...discovered.keys()].sort(), ['context7', 'coplay-unity-mcp', 'github', 'unity-biome-mcp', 'unity-cli']);
-    assertEq('BR-W3', 'the bridges sort in the package order: the CLI, then Biome, then Coplay',
-        wizard.sortMcpChoices(bridges).map(bridge => bridge.fileId), ['unity-cli', 'unity-biome-mcp', 'coplay-unity-mcp']);
+    assertEq('BR-W3', 'the catalog of unity lists the universal servers and the four bridges',
+        [...discovered.keys()].sort(), ['context7', 'coplay-unity-mcp', 'github', 'unity-biome-cli', 'unity-biome-mcp', 'unity-cli']);
+    assertEq('BR-W3', 'the bridges sort in the package order: the Unity CLI, the Biome CLI, the Biome MCP server, then Coplay',
+        wizard.sortMcpChoices(bridges).map(bridge => bridge.fileId), ['unity-cli', 'unity-biome-cli', 'unity-biome-mcp', 'coplay-unity-mcp']);
     assertEq('BR-W3', 'a fresh Unity install checks only the CLI even without detection',
         [...wizard.defaultBridgeIds(bridges)], ['unity-cli']);
+});
+
+// ── BB / BT / BMT: the two Biome bridges after the measurements of 2026-11-29 (Biome 3.0.3) ──
+//
+// The command line of Biome reaches the plugin straight over TCP: 48 tools of its catalog exist only in the MCP
+// server, the outcome is in the text, and nothing checks whose editor answered - so every form but the version probe
+// ends with --port <port>, taken from the port file of this project. The targeted run #3 on the MCP path settled the
+// table of failure classes. These checks keep a later edit from walking back to a shape nobody measured.
+// (BMT, not BM: the BM-1…BM-5 family of test-skills.sh pins the balance measurements.)
+
+const BIOME_CLI_CARD = 'engine-bridges/unity/unity-biome-cli.json';
+const BIOME_CLI_TREE = 'engine-bridges/unity/rules/unity-biome-cli';
+const BIOME_MCP_TREE = 'engine-bridges/unity/rules/unity-biome-mcp';
+const BIOME_CLI_EXECUTOR_VERBS = ['call', 'list', 'describe', 'version'];
+const BIOME_CLI_FORBIDDEN_VERBS = /^(batch|port|doctor|serve|shell)\b/;
+const MIN_BIOME_CLI_CARD_CHECKS = 30;
+const BIOME_MCP_CLASSES = {
+    'false success': 'yes', 'eaten parameter': 'yes', 'catalog phantom': 'no', 'lying validator': 'no', 'fake rollback': 'no',
+    'transport ambiguity': 'yes', 'opaque aggregate': 'no', 'stale read': 'yes', 'destructive default': 'yes',
+};
+const BIOME_CLI_CLASSES = ['false success', 'eaten parameter', 'catalog phantom', 'opaque aggregate', 'stale read', 'destructive default'];
+const readRepoFile = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// The body of one `## ` section: from the line after its heading to the next `## ` heading; null without the heading.
+const sectionBody = (text, heading) => {
+    const lines = text.split('\n');
+    const start = lines.indexOf(heading);
+    if (start < 0) return null;
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((line) => line.startsWith('## '));
+    return rest.slice(0, end < 0 ? rest.length : end).join('\n');
+};
+const tableRows = (text) => text.split('\n').map(tableCells).filter((cells) => cells !== null);
+// The rows of a failure-class table or a check table, without the header and the separator row.
+const bodyRows = (section) => tableRows(section ?? '').slice(2);
+
+await group('BB-1', async () => {
+    const { parseMcpServerEntry } = await dist('core/mcp-schema.js');
+    const detect = await dist('core/bridges/detect.js');
+    const semver = (await import('semver')).default;
+    const what = 'the Unity Biome CLI card keeps the measured forms, the port slot and the narrow grants';
+    const violations = [];
+    let scanned = 0;
+    const check = (ok, message) => { scanned++; if (!ok) violations.push(message); };
+
+    if (!fs.existsSync(path.join(ROOT, BIOME_CLI_CARD))) {
+        report('BB-1', what, scanned, [`${BIOME_CLI_CARD} is missing: the guard has no object`]);
+        return;
+    }
+    const raw = JSON.parse(readRepoFile(BIOME_CLI_CARD));
+    const { result: entry, lines } = captureWarnings(() => parseMcpServerEntry(raw, path.dirname(path.join(ROOT, BIOME_CLI_CARD)), 'unity-biome-cli.json'));
+    check(entry !== null && lines.length === 0, `the card parses without a warning (${lines.join(' | ')})`);
+    if (entry === null || !entry.cli) {
+        report('BB-1', what, scanned, violations);
+        return;
+    }
+    const { cli, requires } = entry;
+    const forms = Object.entries(cli.forms);
+
+    check(entry.kind === 'cli' && entry.isEngine === true && entry.order === 2, 'the card is an engine bridge of kind cli, second in the package order');
+    check(cli.binary === 'ubiome' && entry.code === 'ubiome' && entry.detect?.binary === 'ubiome', 'the binary, the code and the detected binary are ubiome');
+    check(cli.projectFlag === '--port', 'the project flag is --port: the command line is addressed by the port of the editor, not by a path');
+    check(forms.every(([, form]) => form.startsWith('ubiome ')), 'every form begins with the binary');
+    check(forms.filter(([key]) => key !== 'version').every(([, form]) => form.endsWith(' --port <port>')), 'every form but the version probe ends with --port <port>, so the call keeps the words of its grant');
+    check(cli.forms.version === 'ubiome version', 'the version probe is ubiome version');
+    check(sameList(cli.shells, ['Bash', 'PowerShell']), 'the shells are Bash and PowerShell');
+    check(cli.forms.status?.startsWith('ubiome call get_capabilities ') === true, 'the status form reads the capabilities (the plugin version and the protocol)');
+    check(cli.forms.ready?.startsWith('ubiome call editor action=state ') === true, 'the ready form reads the editor state (compiling, playing, world_ready)');
+    check(cli.forms.compile === 'ubiome call recompile --port <port>', 'the compile form is a recompile call with the port');
+    check(cli.forms.list?.startsWith('ubiome list ') === true && cli.forms.schema?.startsWith('ubiome describe ') === true, 'the catalog is listed with list and one schema read with describe');
+    check(forms.every(([, form]) => !form.includes('uvx') && !form.includes('MSYS_NO_PATHCONV') && !form.startsWith('ubiome batch')),
+        'no form runs through uvx, carries MSYS_NO_PATHCONV or uses the batch subcommand (it loses its session after the first line)');
+    check(semver.valid(requires?.cli) !== null && semver.gte(requires.cli, '3.0.3') && requires.engineVersion === '6000.0' && requires.package === undefined,
+        'the floors are CLI 3.0.3 and engine 6000.0, with no package floor');
+    check(cli.probes === undefined, 'a git package records a hash, not a version: no package probe');
+    const unityCliRaw = JSON.parse(readRepoFile(UNITY_CLI_CARD));
+    check(raw.detect?.projectVersionFile === unityCliRaw.detect?.projectVersionFile && raw.detect?.versionPattern === unityCliRaw.detect?.versionPattern,
+        'without the project version the engine floor is unreadable and the bridge is never detected');
+
+    const skills = raw['allowed-tools']?.skills ?? {};
+    const verbs = Object.values(skills).flat();
+    check(verbs.length > 0 && verbs.every((verb) => !verb.includes('*')), 'the grants are verbs, not masks');
+    check(!verbs.some((verb) => BIOME_CLI_FORBIDDEN_VERBS.test(verb)), 'no grant for batch, port, doctor, serve or shell');
+    for (const name of ['unikit-execute', 'unikit-implement', 'unikit-fix', 'unikit-verify']) {
+        check(sameList(skills[name], BIOME_CLI_EXECUTOR_VERBS), `${name} holds exactly call, list, describe and version`);
+    }
+    check(sameList(skills['unikit-plan'], ['list', 'describe']), 'the planner reads the catalog only: list and describe');
+    check(sameList(skills['unikit-bridge-audit'], ['call', 'version']), 'the audit holds call and version');
+    check(sameList(skills['unikit'], ['version', 'call get_capabilities']), '/unikit holds the version probe and the status form only');
+    check(skills['unikit-bridge-trap'] === undefined && Object.keys(raw['allowed-tools']?.agents ?? {}).length === 0, 'the trap skill and the subagents hold no grant');
+    check(entry.docs?.context7 === '/german-krasnikov/unity-biome-mcp', 'the documentation library is the one of the Biome MCP server');
+
+    const notes = cli.notes ?? [];
+    const noteHas = (...phrases) => notes.some((note) => phrases.every((phrase) => note.includes(phrase)));
+    for (const phrases of [
+        ['newest by modification time', 'ProjectSettings/MCPSettings.json'],
+        ['sorts first', 'does not name the project'],
+        ['Exit 2', 'Exit 3', 'exits 0, whatever the editor did'],
+        ['is a Python-only tool', 'next bridge in the order'],
+        ['loses its session'],
+        ['path=//', 'MSYS_NO_PATHCONV', 'PowerShell'],
+        ['compiling:False', 'get_compile_errors'],
+        ['get_test_run', '--follow', 'build_coherent'],
+        ['connected', 'disconnected', 'Command failed'],
+        ['plugin_version:', 'available when'],
+        ['Measured on Unity Biome 3.0.3'],
+    ]) {
+        check(noteHas(...phrases), `a note carries ${phrases.map((phrase) => `"${phrase}"`).join(' and ')}`);
+    }
+    const setupRuns = (entry.setup ?? []).map((line) => line.run);
+    check(setupRuns.some((run) => run.includes('uv tool install') && run.includes('#subdirectory=server') && run.includes('--force')),
+        'a setup line installs the command line with uv tool install at the version of the package, and again with --force after an update');
+    check(setupRuns.every((run) => !run.includes('uvx')), 'no setup line runs the command line through uvx (7 to 15 s a call)');
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-1-'));
+    try {
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(path.join(bin, 'ubiome.exe'), '');
+        const projectWith = (version) => {
+            const projectDir = path.join(dir, `project-${version}`);
+            fs.mkdirSync(path.join(projectDir, 'ProjectSettings'), { recursive: true });
+            fs.writeFileSync(path.join(projectDir, 'ProjectSettings', 'ProjectVersion.txt'), `m_EditorVersion: ${version}\n`);
+            return projectDir;
+        };
+        const ctx = (projectDir, envPath) => ({ projectDir, env: { Path: envPath, PATHEXT: '.exe' }, platform: 'win32' });
+        const unity6 = projectWith('6000.3.22f1');
+        check(await detect.detectBridge(entry, ctx(unity6, bin)) === true, 'the binary on Path and a Unity 6 project: detected');
+        check(await detect.detectBridge(entry, ctx(projectWith('2022.3.45f1'), bin)) === false, 'a project below the engine floor: not detected');
+        check(await detect.detectBridge(entry, ctx(unity6, path.join(dir, 'nowhere'))) === false, 'no binary on Path: not detected');
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+
+    check(scanned >= MIN_BIOME_CLI_CARD_CHECKS, `only ${scanned} checks ran, expected at least ${MIN_BIOME_CLI_CARD_CHECKS}`);
+    report('BB-1', what, scanned, violations);
+});
+
+await group('BT-1', async () => {
+    const what = 'the Unity Biome CLI tree keeps what was measured through the command line';
+    const violations = [];
+    let scanned = 0;
+    const check = (ok, message) => { scanned++; if (!ok) violations.push(message); };
+    const indexRel = `${BIOME_CLI_TREE}/INDEX.md`;
+    const verificationRel = `${BIOME_CLI_TREE}/verification.md`;
+    const missing = [indexRel, verificationRel].filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+    if (missing.length > 0) {
+        report('BT-1', what, scanned, missing.map((rel) => `${rel} is missing: the guard has no object`));
+        return;
+    }
+    const index = readRepoFile(indexRel);
+    const verification = readRepoFile(verificationRel);
+
+    check(index.includes('/german-krasnikov/unity-biome-mcp'), 'INDEX.md names the documentation library of the card');
+    const access = sectionBody(index, '## Access') ?? '';
+    for (const phrase of ['There is no route for it here', 'the next bridge in the order', 'never in the exit code', 'port file']) {
+        check(access.includes(phrase), `## Access says "${phrase}"`);
+    }
+    const classes = bodyRows(sectionBody(index, '## Live failure classes'));
+    check(sameList(classes.map((cells) => cells[0]).sort(), [...BIOME_CLI_CLASSES].sort()), `the failure classes are the six measured through the command line (got ${classes.map((cells) => cells[0]).join(', ')})`);
+    check(classes.length > 0 && classes.every((cells) => cells[1] === 'yes'), 'every class of the command line is a yes');
+
+    const checks = new Map(bodyRows(sectionBody(index, '## Check')).map((cells) => [cells[0], cells]));
+    const rowHas = (id, area, ...phrases) => {
+        const cells = checks.get(id);
+        check(cells !== undefined && cells[1] === area && phrases.every((phrase) => cells[2].includes(phrase)),
+            `the check ${id} (${area}) says ${phrases.map((phrase) => `"${phrase}"`).join(' and ')}`);
+    };
+    rowHas('transport-1', 'transport', 'newest', 'refused connection');
+    rowHas('scene-2', 'scene', 'two slashes', 'PowerShell');
+    rowHas('compile-1', 'compile', 'answers at once');
+    rowHas('compile-2', 'compile', 'compares the assemblies');
+    rowHas('console-1', 'console', 'a connected and a disconnected line');
+    rowHas('console-2', 'console', 'no read reports an overflow');
+    rowHas('batch-1', 'batch', 'loses the rest');
+    rowHas('batch-2', 'batch', 'missing reference');
+    rowHas('visual-1', 'visual', 'newest file');
+    rowHas('scene-1', 'scene', 'neither asks nor warns');
+
+    const gates = new Map(parseGateTable(verification).rows.map((row) => [row.name, row]));
+    check(gates.get('compilation')?.reachable === 'partly', 'compilation is partly reachable: no call compares the assemblies with the sources');
+    const tests = gates.get('tests');
+    check(tests?.reachable === 'yes' && tests.proof.includes('number of tests > 0') && tests.proof.includes("the user's answer"),
+        'tests are reachable, require more than zero tests and leave an unsaved scene to the user');
+    check(gates.get('behaviour')?.reachable === 'yes', 'behaviour is reachable: a scenario runs in Edit Mode and in Play Mode');
+    check(gates.get('visual')?.reachable === 'partly' && gates.get('visual').proof.includes('newest file'), 'visual is partly reachable: the frame is the newest file, with no baseline');
+
+    report('BT-1', what, scanned, violations);
+});
+
+await group('BMT-1', async () => {
+    const what = 'the Biome MCP tree follows the targeted run #3 on 3.0.3';
+    const violations = [];
+    let scanned = 0;
+    const check = (ok, message) => { scanned++; if (!ok) violations.push(message); };
+    const indexRel = `${BIOME_MCP_TREE}/INDEX.md`;
+    const verificationRel = `${BIOME_MCP_TREE}/verification.md`;
+    const missing = [indexRel, verificationRel].filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+    if (missing.length > 0) {
+        report('BMT-1', what, scanned, missing.map((rel) => `${rel} is missing: the guard has no object`));
+        return;
+    }
+    const index = readRepoFile(indexRel);
+    const verification = readRepoFile(verificationRel);
+
+    const classSection = sectionBody(index, '## Live failure classes') ?? '';
+    const classes = Object.fromEntries(bodyRows(classSection).map((cells) => [cells[0], cells[1]]));
+    check(sameList(classes, BIOME_MCP_CLASSES), `the table of failure classes is the result of run #3 (got ${JSON.stringify(classes)})`);
+    check(classSection.includes('A `no` means a targeted run'), 'the table says what a no means: the class was not reproduced, its detector still applies');
+
+    const checks = new Map(bodyRows(sectionBody(index, '## Check')).map((cells) => [cells[0], cells]));
+    const consoleOne = checks.get('console-1')?.[2] ?? '';
+    check(consoleOne.includes('no read reports the overflow') && !consoleOne.includes('counting mode'), 'console-1: no read reports the overflow, in any mode');
+    check((checks.get('scene-1')?.[2] ?? '').includes('opening or creating a scene'), 'scene-1 covers opening a scene as well as creating one');
+    const transportThree = checks.get('transport-3');
+    check(transportThree !== undefined && transportThree[1] === 'transport' && transportThree[2].includes('port file') && transportThree[2].includes('status'),
+        'transport-3: the port the server names in its status is the port of the port file of this project');
+    check((checks.get('ui-1')?.[2] ?? '').includes('within its scroll rect'), 'ui-1 checks that the viewport lies within its scroll rect');
+
+    const gates = new Map(parseGateTable(verification).rows.map((row) => [row.name, row]));
+    const behaviour = gates.get('behaviour');
+    check(behaviour?.reachable === 'yes' && !behaviour.proof.includes('does not start in this version') && behaviour.proof.includes('domain reload'),
+        'behaviour is reachable, and the first call after entering Play Mode waits for the domain reload');
+    check((gates.get('tests')?.proof ?? '').includes("the user's answer"), 'the tests row leaves an unsaved scene to the user');
+
+    report('BMT-1', what, scanned, violations);
 });
 
 // ── BR-5b / BR-5c / BR-5d: the grants of a command-line bridge, and the removal that owns them ──
@@ -1259,7 +1597,7 @@ await group('BR-5b', async () => {
     const rules = collectMcpRules(discovered, ['unity-cli', 'unity-biome-mcp']);
     assertEq('BR-5b', 'the CLI grants reach the executors and the planner, the MCP grants sit beside them',
         [rules.skills['unikit-implement'].includes('Bash(unity command *)'), rules.skills['unikit-implement'].includes('PowerShell(unity recompile *)'),
-            rules.skills['unikit-implement'].some(entry => entry.startsWith('mcp__unity-biome-mcp__')), rules.skills['unikit-plan'].includes('Bash(unity list *)')],
+            rules.skills['unikit-implement'].some(entry => entry.startsWith('mcp__unity-biome-mcp__')), rules.skills['unikit-plan'].includes('Bash(unity command --detail compact *)')],
         [true, true, true, true]);
 });
 
@@ -1290,6 +1628,13 @@ await group('BR-5d', async () => {
     // hand-written one in a source skill or subagent would be removed at the next narrowing.
     const violations = [];
     let scanned = 0;
+    const binaries = new Set();
+    for (const file of filesBelow(path.join(ROOT, PACKAGE_BRIDGES_DIR_NAME)).filter((rel) => rel.endsWith('.json') && !rel.includes('/rules/'))) {
+        const card = JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+        if (card.kind === 'cli' && typeof card.cli?.binary === 'string') binaries.add(card.cli.binary);
+    }
+    if (binaries.size < 2) violations.push('fewer than two command-line bridges in the catalog: the guard lost its object');
+    const heads = [...binaries].flatMap((binary) => [`Bash(${binary}`, `PowerShell(${binary}`]);
     const sources = [
         ...filesBelow(path.join(ROOT, 'skills')).filter((file) => file.endsWith('/SKILL.md')),
         ...filesBelow(path.join(ROOT, 'subagents')).filter((file) => file.endsWith('.md')),
@@ -1297,11 +1642,11 @@ await group('BR-5d', async () => {
     for (const file of sources) {
         scanned++;
         const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-        for (const head of ['Bash(unity', 'PowerShell(unity']) {
+        for (const head of heads) {
             if (text.includes(head)) violations.push(`${file}: a hand-written "${head}" entry would be treated as installer-owned`);
         }
     }
-    report('BR-5d', 'no source skill or subagent carries a hand-written command-line grant', scanned, violations);
+    report('BR-5d', 'no source skill or subagent carries a hand-written command-line grant of any cli bridge', scanned, violations);
 });
 
 // ── BR-D: detection of a bridge, the pre-selection it drives, and the preparation lines ──
@@ -1378,7 +1723,7 @@ await group('BR-D', async () => {
             [...wizard.defaultBridgeIds(choices)], ['unity-cli']);
 
         const both = summary.getBridgeSetupLines(discovered, ['unity-biome-mcp', 'unity-cli'], high);
-        assertEq('BR-D6', 'the CLI block opens with its floors', both[0].startsWith('Unity CLI') && both[0].includes('requires: CLI >= 1.0.0-beta.14; package >= 0.9.1-exp.1; engine >= 6000.0'), true);
+        assertEq('BR-D6', 'the CLI block opens with its floors', both[0].startsWith('Unity CLI') && both[0].includes('requires: CLI >= 1.1.0; package >= 1.0.1; engine >= 6000.0'), true);
         assertEq('BR-D6', 'the three setup lines follow, with who performs each',
             both.slice(1, 4).map(line => /^\s*(\[[a-z ]+\])/.exec(line)?.[1]), ['[you]', '[asks first]', '[you]']);
         assertEq('BR-D6', 'the project slot is filled with the root only when it is an engine project',
@@ -1441,7 +1786,7 @@ await group('BR-3c', async () => {
     assertEq('BR-3c', 'every form that addresses a project carries --project-path',
         rows.filter(row => /^\| (call|catalog [a-z]+|schema of one command|compile|status|ready) \|/.test(row)).every(row => row.includes('--project-path')), true);
     assertEq('BR-3c', 'the floor names the CLI, the package and the engine',
-        rows.includes('| floor | CLI >= 1.0.0-beta.14; package >= 0.9.1-exp.1; engine >= 6000.0 |'), true);
+        rows.includes('| floor | CLI >= 1.1.0; package >= 1.0.1; engine >= 6000.0 |'), true);
     const packageProbe = rowOf(rows, 'probe package');
     assertEq('BR-3c', 'the package probe reads Packages/packages-lock.json and falls back to Packages/manifest.json',
         [packageProbe.includes('read `Packages/packages-lock.json`'), packageProbe.includes('read `Packages/manifest.json`'), /\bunity\s/.test(packageProbe)], [true, true, false]);
@@ -1472,15 +1817,20 @@ await group('BR-3d', async () => {
         const text = manifestOf();
         assertEq('BR-3d', 'with only Biome selected the CLI is listed as not selected, with its probe',
             text.includes('## Not selected\n\n| bridge | name | probe |\n|---|---|---|\n| unity-cli | Unity CLI (Unity 6000.0+, needs the com.unity.pipeline package) | `unity --version` |\n'), true);
+        assertEq('BR-3d', 'the Biome command line, which has a probe, is listed beside the Unity CLI', text.includes('| unity-biome-cli | Unity Biome CLI (Unity 6000.0+, the command line of Unity Biome MCP) | `ubiome version` |\n'), true);
         assertEq('BR-3d', 'a bridge without a probe (Coplay) is not listed', text.includes('| coplay-unity-mcp |'), false);
         assertEq('BR-3d', 'the section is not read as a bridge', await readPreviousBridgeSet(project), ['unity-biome-mcp']);
 
-        await installEngineBridges(project, 'unity', discovered, ['unity-biome-mcp', 'coplay-unity-mcp', 'unity-cli']);
+        await installEngineBridges(project, 'unity', discovered, ['unity-biome-mcp', 'coplay-unity-mcp', 'unity-cli', 'unity-biome-cli']);
         assertEq('BR-3d', 'with every bridge selected there is no such section', manifestOf().includes('## Not selected'), false);
-        assertEq('BR-3d', 'the previous set holds all three, in file order', await readPreviousBridgeSet(project), ['unity-cli', 'unity-biome-mcp', 'coplay-unity-mcp']);
+        assertEq('BR-3d', 'the previous set holds all four, in file order', await readPreviousBridgeSet(project), ['unity-cli', 'unity-biome-cli', 'unity-biome-mcp', 'coplay-unity-mcp']);
+
+        await installEngineBridges(project, 'unity', discovered, ['unity-cli', 'unity-biome-cli']);
+        assertEq('BR-3d', 'the two MCP bridges, which cannot be probed, make no section when both command lines are selected', manifestOf().includes('## Not selected'), false);
 
         await installEngineBridges(project, 'unity', discovered, ['unity-cli']);
-        assertEq('BR-3d', 'the two MCP bridges, which cannot be probed, make no section when the CLI is selected', manifestOf().includes('## Not selected'), false);
+        assertEq('BR-3d', 'with only the Unity CLI selected, the Biome command line is offered with its probe and the MCP bridges are not',
+            [manifestOf().includes('| unity-biome-cli | '), manifestOf().includes('| unity-biome-mcp | Unity Biome MCP'), manifestOf().includes('`ubiome version`')], [true, false, true]);
     } finally {
         fs.rmSync(project, { recursive: true, force: true });
     }
@@ -1887,8 +2237,8 @@ await group('SP-1', async () => {
     const violations = [];
     const phrases = [
         'from the narrow to the wide', 'the `catalog search` row', 'the `catalog tags` row', 'the `catalog tag` row', 'the `catalog groups` row', 'the `catalog group` row',
-        'a value that is not in the list answers with an empty result and no error', 'The whole catalog is never read.',
-        'INFO [bridge-search]', 'WARN [bridge-search]', 'Ask the bridge for the schema', 'always, whatever the documentation says', 'take the next bridge by D3',
+        'a value that is not in the list answers with an empty result and no error', 'or with an error that says no command by that name is available',
+        'The whole catalog is never read.', 'INFO [bridge-search]', 'WARN [bridge-search]', 'Ask the bridge for the schema', 'always, whatever the documentation says', 'take the next bridge by D3',
     ];
     for (const phrase of phrases) if (!d6.includes(phrase)) violations.push(`D6: "${phrase}" is missing`);
     const order = ['the `catalog search` row', 'the `catalog tags` row', 'the `catalog groups` row'].map((phrase) => d6.indexOf(phrase));

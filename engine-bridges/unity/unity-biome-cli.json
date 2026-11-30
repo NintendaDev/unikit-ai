@@ -1,0 +1,65 @@
+{
+  "key": "unity-biome-cli",
+  "code": "ubiome",
+  "kind": "cli",
+  "is_engine": true,
+  "order": 2,
+  "fullName": "Unity Biome CLI (Unity 6000.0+, the command line of Unity Biome MCP)",
+  "shortName": "Unity Biome CLI",
+  "docs": {
+    "context7": "/german-krasnikov/unity-biome-mcp",
+    "repo": "https://github.com/german-krasnikov/unity-biome-mcp"
+  },
+  "rules": "rules/unity-biome-cli/",
+  "requires": { "engineVersion": "6000.0", "cli": "3.0.3" },
+  "detect": {
+    "binary": "ubiome",
+    "projectVersionFile": "ProjectSettings/ProjectVersion.txt",
+    "versionPattern": "^m_EditorVersion:\\s*(\\d+(?:\\.\\d+){0,2})"
+  },
+  "setup": [
+    { "by": "human", "run": "Install uv, then the command line at the version of the Unity package: uv tool install \"git+https://github.com/german-krasnikov/unity-biome-mcp.git@v<package version>#subdirectory=server\" (the package version is the plugin_version line of the status form, or the version field of Library/PackageCache/com.unity-biome-mcp.editor@<hash>/package.json). Check that ubiome version answers in a new shell. After the Unity package is updated, run it again with --force and the new version: the command line and the package must match" },
+    { "by": "human", "run": "Add the Unity package from the git URL https://github.com/german-krasnikov/unity-biome-mcp.git?path=unity-plugin and keep the editor of the project open. The Setup Wizard of the package is not needed for this bridge: it writes the settings of MCP clients, and this bridge has none" }
+  ],
+  "cli": {
+    "binary": "ubiome",
+    "projectFlag": "--port",
+    "shells": ["Bash", "PowerShell"],
+    "forms": {
+      "call": "ubiome call <command> [<key>=<value> ...] --port <port>",
+      "search": "ubiome list --flat --grep <word> --port <port>",
+      "list": "ubiome list --json --port <port>",
+      "schema": "ubiome describe <command> --json --port <port>",
+      "compile": "ubiome call recompile --port <port>",
+      "status": "ubiome call get_capabilities --port <port>",
+      "ready": "ubiome call editor action=state --port <port>",
+      "version": "ubiome version"
+    },
+    "notes": [
+      "<port> is the number in the name of a port file <port>.port in the .unity-biome-mcp/ports folder of the home folder of the user, chosen by its second line: <project-root>, compared without regard to case or the kind of slash. <project-root> is the folder of the Unity project: the nearest folder at or above the working directory that holds ProjectSettings/ProjectVersion.txt, and the folder of .unikit.json when none is found. Read the port files before each group of calls and again after a refused connection: an editor can take another port when it restarts and when its domain reloads after a compile. When several files name the project (an editor that moved to another port keeps its old file, with a live process id), take the newest by modification time and, when it refuses, the next. When every file of the project refuses right after a compile or a change of an assembly, the domain is reloading: read them again after a few seconds. No such file: the editor of this project is not running. Never take the number from ProjectSettings/MCPSettings.json, Library/MCP_Port.json or the env of an MCP entry - they hold what was intended, not what is open - and not from ubiome port, which named a port that was gone, or ubiome doctor, which counted its file as live",
+      "Every form but the version probe ends with --port <port>, so that the call keeps the words of its grant. Without --port the command line goes to the editor whose port file sorts first, another project's included. With it the call reaches whatever editor holds that port, and the answer does not name the project: the fresh read of the port file is the only guard. The record of a test run is the one exception: its project_identity is the root of the project that ran it. The list, search and schema forms read the catalog inside the process and never contact the editor: with no port file of this project any number serves them",
+      "Exit 2: the tool is not in the catalog (error: tool '<name>' not found on stderr, with Did you mean: when a close name exists). Exit 3: a required argument is missing (an example line on stderr) or an argument is not written key=value. Every other answer exits 0, whatever the editor did: an error of the editor (VALIDATION:, STATE:, NOT_FOUND: and the rest of the error vocabulary of the Biome MCP rule, Unknown action '<x>'. Valid: ...), a failed test run, a failed scenario, an empty answer and no editor at all (the text of the operating system, in its language). Read the text of every answer",
+      "The catalog is the one of the MCP server of the same version, 160 tools, and 48 of them run only inside that server: such a call answers is a Python-only tool - use the MCP server (not direct TCP), with exit 0. On this bridge that tool does not exist: take the next bridge in the order, without a second try here. The stack rule of this bridge lists the 48. A command of the editor that the catalog does not list (get_status, ping) is refused with exit 2",
+      "Parameters are key=value words after the name of the tool, named as the schema form shows them; a value with a space is quoted as one word (\"path=//Main Camera\"). Several steps go as one call of the batch tool, call batch \"commands=<one command per line>\" on_error=continue, which answers per line and with a total; the batch subcommand of the command line loses its session after the first line, and its verb is not granted",
+      "On Windows in Git Bash a path= argument that starts with one slash is rewritten into a file path before the command line sees it (/Name becomes C:/Program Files/Git/Name): write path=//Root/Child there. Inside the text of a script= or commands= argument write one slash in Git Bash too (two answer Object not found), and in PowerShell write one slash everywhere (two answer not found). A prefix such as MSYS_NO_PATHCONV=1 in front of the command breaks the match with its grant",
+      "compile is a refresh of the asset database and answers ok at once: run ready until it says compiling:False, then call get_compile_errors, which answers No compilation errors or the count and each error with file, line, column and code. No call of this bridge compares the compiled assemblies with the sources (sync_unity runs only in the MCP server)",
+      "A test run: call run_tests with mode=EditMode or mode=PlayMode, a selector (assemblies=, categories=, tests=, group= or filter=) and request_id= of your own; it answers tests-started with a run_id at once. Then call get_test_run run_id=<id> --follow 5s: it polls until complete is true and prints one NDJSON line whose text field holds the record of the run as a JSON string - read state terminal, outcome, expected_count, the counts, build_coherent and project_identity (the root of the project that ran it) there. run_tests_wait runs only in the MCP server",
+      "Every call writes a connected and a disconnected line into the console of the editor, and a failed call an error line Command failed: set them apart before a console check. There is no console marker on this bridge: note the time before the change and read get_console after it",
+      "The status form answers with the editor version (unity:), plugin_version: and protocol:. An answer without a plugin_version: line - the text of the operating system when no editor holds the port - is an error for the available when row although it exits 0. plugin_version must equal the version probe; when they differ, install the command line again at the version of the package. ready answers playing, compiling, world_ready and the scene: repeat it until compiling:False, and after entering Play Mode until playing:True and world_ready:True",
+      "A screenshot (call screenshot width= height=) answers with nothing: the frame is the newest file <project-root>/ScreenShots/<date>_<time>_screenshot_<guid>.png, at the size asked",
+      "Measured on Unity Biome 3.0.3 (command line and package) with Unity 6000.3 on Windows, in Git Bash and PowerShell, on 2026-11-29. A call takes about 1.4 s once the command line is installed with uv tool install, 7 to 15 s through uvx. Measure again when the floor moves"
+    ]
+  },
+  "allowed-tools": {
+    "agents": {},
+    "skills": {
+      "unikit-execute": ["call", "list", "describe", "version"],
+      "unikit-implement": ["call", "list", "describe", "version"],
+      "unikit-fix": ["call", "list", "describe", "version"],
+      "unikit-verify": ["call", "list", "describe", "version"],
+      "unikit-plan": ["list", "describe"],
+      "unikit-bridge-audit": ["call", "version"],
+      "unikit": ["version", "call get_capabilities"]
+    }
+  }
+}

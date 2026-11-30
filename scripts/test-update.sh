@@ -3138,9 +3138,10 @@ done
 assert_contains "$CLIGRANT_IMPL" 'mcp__unity-biome-mcp__\*' "cli grants: the MCP bridge beside it is granted as before"
 assert_has_text "$CLIGRANT_IMPL" 'Bash(git *)' "cli grants: a hand-written entry stays"
 assert_lacks_text "$CLIGRANT_IMPL" 'pipeline' "cli grants: no pipeline verb is granted to anyone"
-assert_has_text "$CLIGRANT_PLAN" 'Bash(unity list *)' "cli grants: the planner reads the live catalog"
-assert_has_text "$CLIGRANT_PLAN" 'PowerShell(unity list *)' "cli grants: ...through either shell"
-assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity command' "cli grants: the planner calls no command"
+assert_has_text "$CLIGRANT_PLAN" 'Bash(unity command --detail compact *)' "cli grants: the planner reads the live catalog"
+assert_has_text "$CLIGRANT_PLAN" 'PowerShell(unity command --detail compact *)' "cli grants: ...through either shell"
+assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity command *)' "cli grants: the planner holds the compact listing and no broader command grant"
+assert_lacks_text "$CLIGRANT_PLAN" 'unity list' "cli grants: no grant for the removed list command"
 assert_lacks_text "$CLIGRANT_TRAP" 'Bash(unity' "cli grants: the trap skill has none (it makes no calls)"
 assert_has_text "$CLIGRANT_UNIKIT" 'Bash(unity --version *)' "cli grants: /unikit may ask the CLI for its version"
 assert_has_text "$CLIGRANT_UNIKIT" 'Bash(unity status *)' "cli grants: ...and for its status"
@@ -3190,6 +3191,26 @@ assert_lacks_text "$CLIGRANT_IMPL" 'unity recompile' "cli grants: a verb the car
 assert_has_text "$CLIGRANT_IMPL" 'Bash(unity command *)' "cli grants: ...and the others stay"
 assert_has_text "$CLIGRANT_IMPL" 'Bash(git *)' "cli grants: ...and the hand-written entry"
 
+# A project installed from a card of the early betas: the planner held the list command, which CLI
+# 1.0.0-beta.15 removed. The next update with the current card takes that grant away through the managed
+# prefix and writes the compact listing in its place; the executor gets back the verb the narrowed catalog took.
+CLIGRANT_OLD_PLANNER="$TMPDIR/update-cli-grants-old-planner"
+cp -r "$ROOT_DIR/engine-bridges" "$CLIGRANT_OLD_PLANNER"
+CARD="$CLIGRANT_OLD_PLANNER/unity/unity-cli.json" node -e "
+    const fs=require('fs'); const f=process.env.CARD;
+    const c=JSON.parse(fs.readFileSync(f,'utf8'));
+    c['allowed-tools'].skills['unikit-plan']=['list'];
+    fs.writeFileSync(f, JSON.stringify(c,null,2));
+"
+(cd "$CLIGRANT_DIR" && UNIKIT_BRIDGES_DIR="$CLIGRANT_OLD_PLANNER" node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/update-cli-grants-old-planner.log" 2>&1)
+assert_has_text "$CLIGRANT_PLAN" 'Bash(unity list *)' "cli grants: the card of the early betas gives the planner the old list grant (seed)"
+(cd "$CLIGRANT_DIR" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/update-cli-grants-current-planner.log" 2>&1)
+assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity list *)' "cli grants: the next update takes the old planner grant away"
+assert_lacks_text "$CLIGRANT_PLAN" 'PowerShell(unity list *)' "cli grants: ...in both shells"
+assert_has_text "$CLIGRANT_PLAN" 'Bash(unity command --detail compact *)' "cli grants: ...and writes the compact listing in its place"
+assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity command *)' "cli grants: ...and no broader command grant"
+assert_has_text "$CLIGRANT_IMPL" 'Bash(unity recompile *)' "cli grants: the executor gets back the verb the narrowed catalog took"
+
 # The CLI is deselected, Biome stays: every entry of the CLI disappears everywhere, the MCP grants stay.
 CONFIG="$CLIGRANT_DIR/.unikit.json" node -e "
     const fs=require('fs'); const f=process.env.CONFIG;
@@ -3205,7 +3226,106 @@ for skill_file in "$CLIGRANT_IMPL" "$CLIGRANT_PLAN" "$CLIGRANT_UNIKIT"; do
 done
 assert_contains "$CLIGRANT_IMPL" 'mcp__unity-biome-mcp__\*' "cli grants: the MCP bridge that stays keeps its grants"
 assert_has_text "$CLIGRANT_IMPL" 'Bash(git *)' "cli grants: the hand-written entry survives the removal"
-echo "  ✓ cli grants: per shell, narrow, absent for the trap skill, idempotent, narrowed and removed through the managed prefix"
+echo "  ✓ cli grants: per shell, narrow, absent for the trap skill, idempotent, narrowed and removed through the managed prefix; the planner's old list grant gives way to the compact listing"
+
+# ─────────────────────────────────────────────
+# Test 36b: the command line of Biome beside the Unity CLI and the Biome MCP server — its grants are narrow per
+# skill and shell, a second update changes nothing, a hand-edited tree is refreshed, and dropping the bridge
+# takes its tree and its grants with it
+# ─────────────────────────────────────────────
+# The executors get call, list, describe and version; the planner only the catalog (list, describe); /unikit the
+# version probe and the status form; the audit call and version; the trap skill nothing. No skill gets batch,
+# port or doctor: the batch subcommand loses its session after the first line, port and doctor name a port that
+# is gone.
+
+BCLIGRANT_DIR="$TMPDIR/update-biome-cli-grants"
+mkdir -p "$BCLIGRANT_DIR"
+cat > "$BCLIGRANT_DIR/.unikit.json" << 'EOF'
+{
+  "version": "3.0.0",
+  "engine": "unity",
+  "mcp": { "servers": {} },
+  "engineBridges": { "selected": { "unity-cli": "unity", "unity-biome-cli": "ubiome", "unity-biome-mcp": "unity-biome-mcp" } },
+  "agents": [
+    {
+      "id": "claude",
+      "skillsDir": ".claude/skills",
+      "subagentsDir": ".claude/agents",
+      "installedSkills": ["unikit", "unikit-implement", "unikit-plan", "unikit-bridge-audit", "unikit-bridge-trap"],
+      "installedSubagents": []
+    }
+  ],
+  "rules": { "installed": { "version": "1.0.0", "modules": { "code": { "core": [], "stack": [] } } } }
+}
+EOF
+inject_fake_registry "$BCLIGRANT_DIR"
+(cd "$BCLIGRANT_DIR" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/update-biome-cli-grants-1.log" 2>&1)
+
+BCLIGRANT_IMPL="$BCLIGRANT_DIR/.claude/skills/unikit-implement/SKILL.md"
+BCLIGRANT_PLAN="$BCLIGRANT_DIR/.claude/skills/unikit-plan/SKILL.md"
+BCLIGRANT_UNIKIT="$BCLIGRANT_DIR/.claude/skills/unikit/SKILL.md"
+BCLIGRANT_AUDIT="$BCLIGRANT_DIR/.claude/skills/unikit-bridge-audit/SKILL.md"
+BCLIGRANT_TRAP="$BCLIGRANT_DIR/.claude/skills/unikit-bridge-trap/SKILL.md"
+for skill_file in "$BCLIGRANT_IMPL" "$BCLIGRANT_PLAN" "$BCLIGRANT_UNIKIT" "$BCLIGRANT_AUDIT" "$BCLIGRANT_TRAP"; do
+    assert_exists "$skill_file" "biome cli grants: $(basename "$(dirname "$skill_file")") must be installed for the grant test"
+done
+for verb in call list describe version; do
+    assert_has_text "$BCLIGRANT_IMPL" "Bash(ubiome $verb *)" "biome cli grants: unikit-implement may run 'ubiome $verb' through Bash"
+    assert_has_text "$BCLIGRANT_IMPL" "PowerShell(ubiome $verb *)" "biome cli grants: ...and through PowerShell"
+done
+for text in 'ubiome batch' 'ubiome doctor' 'ubiome port' 'uvx'; do
+    assert_lacks_text "$BCLIGRANT_IMPL" "$text" "biome cli grants: unikit-implement holds no grant for '$text'"
+done
+assert_has_text "$BCLIGRANT_PLAN" 'Bash(ubiome list *)' "biome cli grants: the planner lists the catalog"
+assert_has_text "$BCLIGRANT_PLAN" 'Bash(ubiome describe *)' "biome cli grants: ...and reads one schema"
+assert_lacks_text "$BCLIGRANT_PLAN" 'Bash(ubiome call' "biome cli grants: ...and calls nothing in the editor"
+assert_has_text "$BCLIGRANT_UNIKIT" 'Bash(ubiome version *)' "biome cli grants: /unikit may run the version probe"
+assert_has_text "$BCLIGRANT_UNIKIT" 'Bash(ubiome call get_capabilities *)' "biome cli grants: ...and the status form"
+assert_lacks_text "$BCLIGRANT_UNIKIT" 'Bash(ubiome call *)' "biome cli grants: ...and no broader call grant"
+assert_has_text "$BCLIGRANT_AUDIT" 'Bash(ubiome call *)' "biome cli grants: the audit replays calls"
+assert_has_text "$BCLIGRANT_AUDIT" 'Bash(ubiome version *)' "biome cli grants: ...and reads the version"
+assert_lacks_text "$BCLIGRANT_AUDIT" 'Bash(ubiome list' "biome cli grants: ...and lists nothing"
+assert_lacks_text "$BCLIGRANT_TRAP" 'ubiome' "biome cli grants: the trap skill has none (it makes no calls)"
+assert_has_text "$BCLIGRANT_IMPL" 'Bash(unity command *)' "biome cli grants: the Unity CLI beside it is granted as before"
+assert_has_text "$BCLIGRANT_IMPL" 'mcp__unity-biome-mcp__' "biome cli grants: ...and so is the Biome MCP server"
+
+# Idempotence: a second update changes nothing it wrote, and no entry is written twice.
+BCLIGRANT_IMPL_SHA=$(sha_of "$BCLIGRANT_IMPL")
+BCLIGRANT_CFG_SHA=$(sha_of "$BCLIGRANT_DIR/.unikit.json")
+(cd "$BCLIGRANT_DIR" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/update-biome-cli-grants-2.log" 2>&1)
+assert_same_sha "$BCLIGRANT_IMPL" "$BCLIGRANT_IMPL_SHA" "biome cli grants: a second update leaves the executor skill byte-identical"
+assert_same_sha "$BCLIGRANT_DIR/.unikit.json" "$BCLIGRANT_CFG_SHA" "biome cli grants: ...and the config"
+BCLIGRANT_COUNT=$(grep -cF 'Bash(ubiome call *)' "$BCLIGRANT_IMPL" || true)
+if [[ "$BCLIGRANT_COUNT" != "1" ]]; then
+    echo "Assertion failed: Bash(ubiome call *) appears $BCLIGRANT_COUNT times in $BCLIGRANT_IMPL, expected 1"
+    exit 1
+fi
+
+# Tamper-refresh: a hand-edited tree of the bridge is rewritten from the package on the next update.
+BCLIGRANT_TREE="$BCLIGRANT_DIR/.unikit/system/engine-bridges/unity-biome-cli"
+BCLIGRANT_MANIFEST="$BCLIGRANT_DIR/.unikit/system/engine-bridges/BRIDGES.md"
+echo "HAND_EDITED" > "$BCLIGRANT_TREE/INDEX.md"
+(cd "$BCLIGRANT_DIR" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/update-biome-cli-grants-3.log" 2>&1)
+assert_not_contains "$BCLIGRANT_TREE/INDEX.md" 'HAND_EDITED' "biome cli grants: a hand-edited tree of the bridge is refreshed"
+assert_contains "$BCLIGRANT_TREE/INDEX.md" '^\| bridge \| unity-biome-cli \|$' "biome cli grants: ...and carries the stamp of its bridge again"
+
+# The command line of Biome is deselected, the other two stay: its tree, its block and every grant go, and it is
+# offered again in the section of what was not selected, with its probe.
+CONFIG="$BCLIGRANT_DIR/.unikit.json" node -e "
+    const fs=require('fs'); const f=process.env.CONFIG;
+    const c=JSON.parse(fs.readFileSync(f,'utf8'));
+    c.engineBridges = { selected: { 'unity-cli': 'unity', 'unity-biome-mcp': 'unity-biome-mcp' } };
+    fs.writeFileSync(f, JSON.stringify(c,null,2));
+"
+(cd "$BCLIGRANT_DIR" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/update-biome-cli-grants-4.log" 2>&1)
+assert_not_exists "$BCLIGRANT_TREE" "biome cli grants: the tree of a dropped bridge is removed"
+assert_not_contains "$BCLIGRANT_MANIFEST" '^## unity-biome-cli$' "biome cli grants: ...and its block"
+assert_contains "$BCLIGRANT_MANIFEST" '^\| unity-biome-cli \| .* \| `ubiome version` \|$' "biome cli grants: ...and it is offered as not selected, with its probe"
+for skill_file in "$BCLIGRANT_IMPL" "$BCLIGRANT_PLAN" "$BCLIGRANT_UNIKIT" "$BCLIGRANT_AUDIT"; do
+    assert_lacks_text "$skill_file" 'ubiome' "biome cli grants: after deselecting it no ubiome entry survives in $(basename "$(dirname "$skill_file")")"
+done
+assert_has_text "$BCLIGRANT_IMPL" 'Bash(unity command *)' "biome cli grants: the Unity CLI that stays keeps its grants"
+echo "  ✓ biome cli grants: narrow per skill and shell, idempotent, the tree refreshed after a tamper, everything of the bridge removed with it"
 
 
 # ─────────────────────────────────────────────

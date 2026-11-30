@@ -27,6 +27,7 @@ const PAST = new Date(2020, 0, 1);
 const CLI = 'unity-cli';
 const BIO = 'unity-biome-mcp';
 const COP = 'coplay-unity-mcp';
+const BCLI = 'unity-biome-cli';
 
 // ── Harness ──────────────────────────────────────────────────────────────────
 
@@ -165,8 +166,8 @@ await group('BO-4', async () => {
     const { bridgeOrderPath } = await dist('core/constants-bridges.js');
 
     const discovered = await discoverMcpServers('unity');
-    report('BO-4', 'the real unity catalog holds the three bridges the cases use', [CLI, BIO, COP].filter((id) => discovered.has(id)).length,
-        [CLI, BIO, COP].filter((id) => !discovered.has(id)).map((id) => `the catalog has no ${id}`));
+    report('BO-4', 'the real unity catalog holds the four bridges the cases use', [CLI, BCLI, BIO, COP].filter((id) => discovered.has(id)).length,
+        [CLI, BCLI, BIO, COP].filter((id) => !discovered.has(id)).map((id) => `the catalog has no ${id}`));
 
     const project = tempProject('bo-4-');
     try {
@@ -206,6 +207,14 @@ await group('BO-4', async () => {
         const garbage = await syncBridgeOrder(project, discovered, [CLI, BIO], [CLI, BIO]);
         assertEq('BO-4', 'g) an unreadable file is left as it is', read(), 'garbage');
         assertEq('BO-4', 'g) ...and reported as unreadable', garbage.basis, 'unreadable');
+
+        fs.rmSync(file, { force: true });
+        await syncBridgeOrder(project, discovered, null, [BIO, BCLI, CLI]);
+        assertEq('BO-4', 'i) a first run with both Biome bridges puts the Biome command line before the Biome MCP server', order(), [CLI, BCLI, BIO]);
+
+        fs.writeFileSync(file, `order:\n  - ${CLI}\n  - ${BIO}\n`);
+        await syncBridgeOrder(project, discovered, [CLI, BIO], [CLI, BIO, BCLI]);
+        assertEq('BO-4', 'j) a file still in the package order of the previous set is recomputed when the Biome command line joins', order(), [CLI, BCLI, BIO]);
     } finally {
         fs.rmSync(project, { recursive: true, force: true });
     }

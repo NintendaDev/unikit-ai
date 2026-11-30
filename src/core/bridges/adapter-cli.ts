@@ -26,7 +26,7 @@ function cliOf(entry: McpServerEntry): BridgeCli {
   return entry.cli;
 }
 
-/** `CLI >= 1.0.0-beta.14; package >= 0.9.1-exp.1; engine >= 6000.0` from the floors the card sets, as the value of the `floor` row; `null` without any. */
+/** `CLI >= 1.1.0; package >= 1.0.1; engine >= 6000.0` from the floors the card sets, as the value of the `floor` row; `null` without any. */
 function floorValue(entry: McpServerEntry): string | null {
   const requires = entry.requires;
   if (!requires) return null;

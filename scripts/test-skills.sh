@@ -7825,7 +7825,7 @@ if [[ -z "$TW_WHY" ]]; then
     TW18_DISCARD=$(tw_option_line '`Discard all changes and continue`')
     [[ "$TW18_SELF" -gt 0 && "$TW18_SELF" -lt "$TW18_SAVE" && "$TW18_SAVE" -lt "$TW18_DISCARD" ]] || TW_WHY+=" TW-18:option-order"
     grep -qF '### Unsaved editor state' "$ROOT_DIR/skills/unikit-verify/SKILL.md" || TW_WHY+=" TW-18:verify-pointer"
-    for tw18_f in unity-cli/INDEX.md unity-cli/verification.md unity-biome-mcp/verification.md; do
+    for tw18_f in unity-cli/INDEX.md unity-cli/verification.md unity-biome-mcp/verification.md unity-biome-cli/verification.md; do
         grep -qF "the user's answer" "$ROOT_DIR/engine-bridges/unity/rules/$tw18_f" || TW_WHY+=" TW-18:bridge-rule($tw18_f)"
     done
     grep -qF 'every open scene was saved: an unsaved scene makes the run' "$ROOT_DIR/engine-bridges/unity/rules/unity-cli/INDEX.md" && TW_WHY+=" TW-18:save-first-returned"

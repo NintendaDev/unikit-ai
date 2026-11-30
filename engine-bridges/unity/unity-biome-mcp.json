@@ -2,7 +2,7 @@
   "key": "unity-biome-mcp",
   "code": "unity-biome-mcp",
   "is_engine": true,
-  "order": 2,
+  "order": 3,
   "fullName": "Unity Biome MCP (Unity 6000.0+)",
   "shortName": "Unity Biome MCP",
   "docs": {

@@ -329,7 +329,7 @@ The actualization mode sorts every leaf key of the template into one of six buck
 
 UniKit AI writes MCP server configuration into the file selected per agent: `.mcp.json` (Claude Code), `.codex/config.toml` (Codex CLI), `.cursor/mcp.json` (Cursor), `.qwen/settings.json` (Qwen Code), `opencode.json` (OpenCode), `.agents/mcp_config.json` (Antigravity), `.kimi-code/mcp.json` (Kimi Code), or `.mcp.json` (Universal / Other - the same file Claude Code uses, written by the same writer).
 
-The catalog has two parts. **Universal servers** (Context7, GitHub) live in `mcp/universal/` and are the first group of checkboxes in the wizard. **Engine bridges** live in `engine-bridges/<engine>/` and are the second group: an engine bridge is either an MCP server (kind `mcp`) or a command line (kind `cli`, the Unity CLI today). A bridge of kind `cli` has **no entry** in any settings file; the rest of this page, up to [the Unity CLI](#unity-cli-order-1-kind-cli), is about servers that do.
+The catalog has two parts. **Universal servers** (Context7, GitHub) live in `mcp/universal/` and are the first group of checkboxes in the wizard. **Engine bridges** live in `engine-bridges/<engine>/` and are the second group: an engine bridge is either an MCP server (kind `mcp`) or a command line (kind `cli`: the Unity CLI and the Unity Biome CLI today). A bridge of kind `cli` has **no entry** in any settings file; the rest of this page, up to [the Unity CLI](#unity-cli-order-1-kind-cli), is about servers that do.
 
 Every server carries two names, and keeping them apart is what the rest of this section rests on:
 
@@ -343,6 +343,7 @@ Before 2.0.0 there was only `key`, and the engine alternatives of one engine wer
 | Server | `key` (file id) | `code` (settings key, grant prefix) |
 |--------|-----------------|-------------------------------------|
 | Unity CLI (kind `cli`: no settings entry) | `unity-cli` | `unity` (the binary) |
+| Unity Biome CLI (kind `cli`: no settings entry) | `unity-biome-cli` | `ubiome` (the binary) |
 | Unity Biome MCP | `unity-biome-mcp` | `unity-biome-mcp` |
 | Coplay Unity MCP | `coplay-unity-mcp` | `UnityMCP` |
 | Fennara Godot AI | `fennara-godot-mcp` | `fennara` |
@@ -355,15 +356,15 @@ Each code is the one its vendor uses, so an entry UniKit writes and an entry the
 
 ### Unity
 
-Three engine bridges are offered here, in the order of their `order` field - the **default order** that `BRIDGES.md` prints and that your own `.unikit/bridges.yaml` overrides. On a fresh install the wizard checks only the first bridge (**Unity CLI**); Unity Biome and Coplay are opt-in.
+Four engine bridges are offered here, in the order of their `order` field - the **default order** that `BRIDGES.md` prints and that your own `.unikit/bridges.yaml` overrides. On a fresh install the wizard checks only the first bridge (**Unity CLI**); the Unity Biome CLI, Unity Biome MCP and Coplay are opt-in.
 
 #### Unity CLI (`order: 1`, kind `cli`)
 
-The Unity CLI (`unity`) is a command line, not an MCP server, so UniKit writes **no entry** for it into your agent's settings file. For a CLI bridge `init` / `update` record the selection in `engineBridges.selected`, give the skills that need it narrow shell permissions - `Bash(unity <verb> *)` for `command`, `status`, `recompile`, `test`, `list`, `skill show` and `--version` (and the same verbs as `PowerShell(unity <verb> *)` for the PowerShell tool on Windows - the two tools have separate permission rules), and nothing that installs, closes, signs in or updates - and describe how to call it in `.unikit/system/engine-bridges/BRIDGES.md`. Every call passes `--project-path`: a bare `unity` command can see every editor that is open on the machine. The status form is for diagnosis, not for polling: it contacts every open editor even when it is given a path, and an editor that runs an older Pipeline package logs a harmless "No command named" error line for each call.
+The Unity CLI (`unity`) is a command line, not an MCP server, so UniKit writes **no entry** for it into your agent's settings file. For a CLI bridge `init` / `update` record the selection in `engineBridges.selected`, give the skills that need it narrow shell permissions - `Bash(unity <verb> *)` for `command`, `status`, `recompile`, `test` and `--version` for the executors, `command --detail compact` for the planner and `self-update --check` for `/unikit` (and the same verbs as `PowerShell(unity <verb> *)` for the PowerShell tool on Windows - the two tools have separate permission rules), and nothing that installs, closes, signs in or updates - and describe how to call it in `.unikit/system/engine-bridges/BRIDGES.md`. Every call passes `--project-path`: a bare `unity` command can see every editor that is open on the machine. The status form is for diagnosis, not for polling: it contacts every open editor even when it is given a path, and an editor that runs an older Pipeline package logs a harmless "No command named" error line for each call.
 
-Requirements (the floors are printed in `BRIDGES.md`): the CLI at or above `1.0.0-beta.14`, the package `com.unity.pipeline` at or above `0.9.1-exp.1`, Unity at or above `6000.0`. The wizard labels the bridge as found when `unity` is on your `PATH` (the search does not run it) and `ProjectSettings/ProjectVersion.txt` meets the engine floor. The default selection does not depend on detection.
+Requirements (the floors are printed in `BRIDGES.md`): the CLI at or above `1.1.0`, the package `com.unity.pipeline` at or above `1.0.1`, Unity at or above `6000.0`. The CLI floor is `1.1.0` because `--no-skill`, exit 18 for a call that a modal dialog holds, and the wait for a domain reload in `unity command` arrived in that version; the bridge was measured on CLI 1.1.0 with package 1.0.1. The wizard labels the bridge as found when `unity` is on your `PATH` (the search does not run it) and `ProjectSettings/ProjectVersion.txt` meets the engine floor. The default selection does not depend on detection.
 
-You install the CLI yourself (`winget install Unity.CLI`, `brew install --cask unity-cli`, or the installer script in the Unity documentation). `unity pipeline install --project-path "<project>"` is run by an agent only after you confirm; an editor that is already open loads a new package only after it refreshes the project: bring its window forward and, when Auto Refresh is switched off in the editor (Hot Reload and similar plugins do that), use Assets > Refresh; until then it answers `STATUS_PIPELINE_LOAD_PENDING`. `/unikit` checks all of this at the end of setup and prints what is missing.
+You install the CLI yourself (`winget install Unity.CLI`, `brew install --cask unity-cli`, or the installer script in the Unity documentation). `unity pipeline install --project-path "<project>" --no-skill` is run by an agent only after you confirm. Without the flag CLI 1.1.0 also installs its own `unity-pipeline` skill for the agent that runs the command (for Claude Code, into your user-wide skills folder), and so does `unity pipeline upgrade`, which UniKit prints with `--no-skill` too. An editor that is already open loads a new package only after it refreshes the project: bring its window forward and, when Auto Refresh is switched off in the editor (Hot Reload and similar plugins do that), use Assets > Refresh; until then it answers `STATUS_PIPELINE_LOAD_PENDING`. `/unikit` checks all of this at the end of setup and prints what is missing.
 
 On Windows in Git Bash, a scene-object path that begins with one slash (`/Player`) is rewritten into a file path before the CLI sees it and the editor answers that no such object exists; the notes in `BRIDGES.md` tell the agents to write such paths without the leading slash, with two slashes, or to use the instance id.
 
@@ -371,7 +372,27 @@ It ships a small rules tree: checks for behaviour that was measured on a live ed
 
 **Unity's own agent plugin:** see [Migrating to 3.0.0](migration-3.0.0.md#unitys-own-agent-plugin).
 
-#### Unity Biome MCP (`order: 2`)
+#### Unity Biome CLI (`order: 2`, kind `cli`)
+
+The command line of [Unity Biome MCP](https://github.com/german-krasnikov/unity-biome-mcp) (`ubiome`, from Biome 3.0.3; the same program as `unity-biome-mcp` given a subcommand). Like the Unity CLI it is a command line, so UniKit writes **no entry** for it into your agent's settings file. `init` / `update` record the selection in `engineBridges.selected` and give the skills narrow shell permissions for both shells (`Bash(ubiome <verb> *)` and `PowerShell(ubiome <verb> *)`): `call`, `list`, `describe` and `version` for the executors, `list` and `describe` for the planner, `call` and `version` for `/unikit-bridge-audit`, `version` and `call get_capabilities` for `/unikit`. The `batch`, `port` and `doctor` verbs are granted to nobody.
+
+It talks to the Biome plugin in the editor directly, past the MCP server, so a call is quick (about 1.4 s) and its answers are raw - but 48 of the 160 tools of its catalog live only in the MCP server (`sync_unity`, `run_tests_wait`, `console_mark`, `verify_after_change`, …) and answer `is a Python-only tool` here. That is why it is meant to run **together with Unity Biome MCP, in front of it**: such a call has no route on this bridge, and the agent goes on to the next bridge in your order. The exit code never carries the outcome - an error of the editor, a failed test run and an editor that is not running all exit 0 - so the agent reads the text of every answer.
+
+**Every call names the port of this project's editor** (`--port <port>`). Without it the command line goes to the editor whose port file sorts first, another project's included; with it the call reaches whatever editor holds that port. The agent takes the port from the file in `~/.unity-biome-mcp/ports/` whose second line is the root of this project, and reads it again before each group of calls and after a refused connection - an editor can move to another port when it restarts or reloads its domain - never from `ProjectSettings/MCPSettings.json`.
+
+Requirements (printed as the floor in `BRIDGES.md`): `ubiome` at or above `3.0.3`, Unity at or above `6000.0`, and the Biome package in the project. Install the command line with [`uv`](https://docs.astral.sh/uv/) at the version of the Unity package, and again with `--force` whenever the package is updated - the two must match:
+
+```bash
+REPO=git+https://github.com/german-krasnikov/unity-biome-mcp.git
+uv tool install "$REPO@v3.0.3#subdirectory=server"
+ubiome version
+```
+
+UniKit never calls it through `uvx`: a permission for `uvx` would let a skill run any package. The wizard labels the bridge as found when `ubiome` is on your `PATH` and `ProjectSettings/ProjectVersion.txt` meets the engine floor; it is never checked by default. On Windows in Git Bash a scene-object path that starts with one slash is rewritten into a file path, so the notes in `BRIDGES.md` tell the agents to write `path=//Root/Child` there, and one slash in PowerShell and inside the text of a script.
+
+It ships a rules tree, and the rules registry has a stack rule of its own, `unity-biome-cli`, offered with the bridge: the procedures of the command-line path (compile, tests, console, scenarios, screenshots) with the names of the tools. See [Engine bridge rules trees](#engine-bridge-rules-trees).
+
+#### Unity Biome MCP (`order: 3`)
 
 ```json
 {
@@ -381,15 +402,17 @@ It ships a small rules tree: checks for behaviour that was measured on a live ed
 }
 ```
 
-Backed by [unity-biome-mcp](https://github.com/german-krasnikov/unity-biome-mcp). Requires **Unity 6 (6000.0+)** and [`uv`](https://docs.astral.sh/uv/). Install the Unity package from the git URL `https://github.com/german-krasnikov/unity-biome-mcp.git?path=unity-plugin`, then run `MCP > Setup Wizard` in Unity. The Editor must be running — the server finds its port through `~/.unity-biome-mcp/ports/*.port`, so no env vars are needed.
+Backed by [unity-biome-mcp](https://github.com/german-krasnikov/unity-biome-mcp). Requires **Unity 6 (6000.0+)**, [`uv`](https://docs.astral.sh/uv/) and Git 2.14+ on your `PATH`. Install the Unity package from the git URL `https://github.com/german-krasnikov/unity-biome-mcp.git?path=unity-plugin`, then run `MCP > Setup Wizard` in Unity. The Editor must be running — the server finds its port through `~/.unity-biome-mcp/ports/*.port`, so no env vars are needed.
 
 It is the deepest of the engine integrations: transactional scene edits, a real console watermark, and authoring across uGUI, UI Toolkit, animation and shaders. What it can do at *your* version is answered by its live catalog, not by a list in this file — which is why you will not find one here.
 
 It ships a **rules tree**: see [Engine bridge rules trees](#engine-bridge-rules-trees) below for what that is, and what it deliberately does not contain.
 
+**Several Unity editors at once.** The server finds the editor of your project by its path: start the agent inside the Unity project, or set `UNITY_MCP_PROJECT_DIR`. A session started outside every project folder takes the first editor it finds, and `UNITY_MCP_PORT` in the `env` of the entry switches the search off - with several editors open it then talks to another project's editor without a word, and a port that is gone reads as "Unity unavailable" with no fallback. The Biome Setup Wizard and `unity-biome-mcp configure --port N` write that variable. UniKit AI keeps an `env` it did not write (it merges, never replaces), so remove the variable yourself unless the port is pinned on purpose. Agents that pin different server versions in one project (one settings file at `@v3.0.3`, another at an older tag) talk to different servers; keep every pin equal to the Unity package.
+
 **Why UniKit AI sets `env: { "UNITY_MCP_NO_GATING": "1" }`.** Without the flag the catalog arrives gated — the client sees a fraction of it and is expected to unlock the rest per category. That unlock was measured **not to reach the client**, which leaves affordances declared and unreachable at once: the worst possible shape, because the failure is silent. The flag turns the whole set on at connect time. It costs roughly 8-10k tokens of context and buys one honest rule — *a tool that is not in your list does not exist here; it is not hidden*. The flag is written identically for every agent (it is all-or-nothing, not per-agent). The vendor does not document the variable, so this is the only place our reason for setting it is written down.
 
-#### Coplay Unity MCP (`order: 3`)
+#### Coplay Unity MCP (`order: 4`)
 
 ```json
 {
@@ -562,7 +585,7 @@ Beyond those required fields, a catalog JSON may declare the optional fields bel
 
 The first write has to be right: an entry already standing under our code is kept as it is (rule 3 of [What UniKit writes into your settings file](#what-unikit-writes-into-your-settings-file)), so nothing would ever correct a wrong one.
 
-`config` (and each `configByPlatform` variant) may carry an `env` block, handed to the server process verbatim; the path tokens below expand inside its values too. UniKit AI uses it for exactly one thing today — see [`UNITY_MCP_NO_GATING`](#unity-biome-mcp-order-2) above.
+`config` (and each `configByPlatform` variant) may carry an `env` block, handed to the server process verbatim; the path tokens below expand inside its values too. UniKit AI uses it for exactly one thing today — see [`UNITY_MCP_NO_GATING`](#unity-biome-mcp-order-3) above.
 
 `config` may also carry **`_comment` as its last field**: a one-line hint addressed to whoever opens their own settings file. Every writer carries it through verbatim — Codex because it copies fields it does not recognise, OpenCode through a passthrough naming the key explicitly, since that writer assembles its output from a whitelist and would otherwise drop it. Nothing reads the value: no consumer changes behaviour depending on whether it is present, absent, or says something else entirely. The key is pinned to the `MCP_COMMENT_KEY` constant by a guard in `scripts/test-skills.sh` Part 5b, so the data and the writer cannot drift apart. [Context7](#context7) and [GitHub](#github) use it today.
 
@@ -579,7 +602,7 @@ The remaining half went with the last consumer that read it. Once the version wa
 A catalog JSON may name the skills and subagents that receive its tools. For an MCP bridge the names are injected into the installed frontmatter as `mcp__<code>__<tool>` (or `mcp__<code>__*`) — the **vendor code**, which is what the running server publishes its tools under. For a bridge of kind `cli` the JSON lists **verbs** and the installer writes `Bash(<binary> <verb> *)` for each - and the same as `PowerShell(<binary> <verb> *)` when the card names that shell, because the two tools have separate permission rules. Injection is keyed on your **selection** (the set of bridges, not their order), so changing which bridges you use reinstalls all skills and subagents and clears the old entries; a server whose code changes while your selection stays put has its dead names removed too. The installer removes only entries it owns - those that start with `mcp__` or with `Bash(<binary> ` / `PowerShell(<binary> ` - and never an entry you wrote yourself, such as `Bash(git *)`.
 
 - **Executors get a wildcard.** `/unikit-implement`, `/unikit-fix`, `/unikit-verify`, `/unikit-execute` and the implement coordinator / worker / review sidecar are granted `["*"]` rather than a list of names. A stored list is a second catalog that nothing keeps in sync: it goes stale silently, and then it removes a right the agent was supposed to have. The wildcard also removes the last reason for a tool name to be written down anywhere but the live catalog.
-- **A command-line bridge is granted verbs, not a wildcard.** The executors get `command`, `status`, `recompile`, `test` and `--version`; `/unikit-bridge-audit` gets `command`, `status` and `--version`; `/unikit` gets `--version`, `status` and `self-update --check`. Nothing that installs, closes, signs in or updates is granted to anyone - `unity pipeline install` is run by an agent only after you confirm it.
+- **A command-line bridge is granted verbs, not a wildcard.** On the Unity CLI the executors get `command`, `status`, `recompile`, `test` and `--version`; `/unikit-bridge-audit` gets `command`, `status` and `--version`; `/unikit` gets `--version`, `status` and `self-update --check`. On the Unity Biome CLI the executors get `call`, `list`, `describe` and `version`; `/unikit-bridge-audit` gets `call` and `version`; `/unikit` gets `version` and `call get_capabilities`. Nothing that installs, closes, signs in or updates is granted to anyone, and neither are the `batch`, `port` and `doctor` verbs of the Biome command line - `unity pipeline install --no-skill` is run by an agent only after you confirm it.
 - **The planner is the one exception**, and receives discovery names only — as few as the server needs to resolve a target. The discovery protocol is the single layer that does not rot, and a planner physically cannot mutate anything, so a narrow grant costs nothing and documents the boundary. A meta-tool that reports which parts of a catalog are switched on is **not** granted where its state field has been measured to lie.
 - **On the three Godot servers the planner receives nothing at all, and that is the rule above being applied rather than an oversight.** None of `fennara-godot-mcp.json`, `gdai-godot-mcp.json` or `coding-solo-godot-mcp.json` carries a `unikit-plan` key. Fennara's only discovery-shaped candidate is a self-report, and its tool listing was measured naming an affordance the protocol path then refuses to run — a state field that disagrees with what is callable. Granting it would hand the planner a catalog that lies in the direction that costs most: naming what does not work. The other two Godot servers offer no discovery-shaped tool at all, so there is nothing to grant. Since the format has no comments, the asymmetry with the servers that *do* grant the planner is recorded here:
 
@@ -587,9 +610,12 @@ A catalog JSON may name the skills and subagents that receive its tools. For an 
   |--------|---------------|
   | Unity Biome MCP | `discover_tools`, `mcp_status` |
   | Coplay Unity MCP | `find_gameobjects` |
-  | Unity CLI | `list` - one read-only listing of the live catalog (`Bash(unity list *)`) |
+  | Unity CLI | `command --detail compact` - one read-only listing of the live catalog (`Bash(unity command --detail compact *)`) |
+  | Unity Biome CLI | `list`, `describe` - the catalog and one schema, read inside the process without contacting the editor (`Bash(ubiome list *)`, `Bash(ubiome describe *)`) |
   | ChiR24 Unreal MCP | `manage_tools` |
   | All three Godot servers | *(no `unikit-plan` key)* |
+
+  The Unity CLI grant reads only as long as the catalog lets it. When a command is named after the listing words, `--detail compact` goes into that command as its `detail` parameter: a command without one refuses the call (exit 2), and the three commands of package 1.0.1 that have one - `component get_fields`, `pipeline list_commands` and `test status` - only read. A command that writes and takes a `detail` parameter in a future package would widen the grant; a note on the card asks for the list of such commands to be checked again whenever the floors move.
 - `/unikit-bridge-audit` gets a wildcard because replaying a finding means re-issuing the exact call recorded in its `evidence:` field. Its restraint lives in a six-step envelope gated on one informed confirmation from you, not in the size of its grant.
 - **`/unikit-bridge-trap` receives no grants at all** — it makes zero bridge calls by construction. This cannot be recorded in the JSON itself: the format has no comments, and an empty array would say something different — that the skill is a recipient whose grant list happens to be empty, which is a state nothing distinguishes from an editing mistake. So it is written down here.
 - The wildcard on the read-only review sidecar is a **deliberate deferral** — narrowing read-only consumers is a separate question — not an oversight to be tidied away.
