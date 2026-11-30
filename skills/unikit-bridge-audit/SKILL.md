@@ -325,7 +325,7 @@ merges, the local row becomes a duplicate and the next audit retires it under Jo
 - **Never creates a scene of its own, and never re-opens the one that was there.** The
   dangerous half is the **return**, not the creation: opening the production scene back
   over a dirty scratch scene is a second `destructive default` call — a class this very
-  server declares (`a scene is created over an unsaved one`) — and the editor's
+  server declares (`a scene is opened or created over an unsaved one`) — and the editor's
   Save / Don't Save dialog is one an agent cannot answer. Preparing the editor is the
   user's step, in Step 1, and it stays there.
 - **Never deletes or edits anything it did not create in this run.**
