@@ -1,0 +1,34 @@
+{
+  "key": "playwright",
+  "code": "playwright",
+  "fullName": "Playwright (browser automation)",
+  "shortName": "Playwright",
+  "preselect": false,
+  "docs": {
+    "repo": "https://github.com/microsoft/playwright-mcp"
+  },
+  "config": {
+    "command": "npx",
+    "args": ["@playwright/mcp@latest", "--isolated"],
+    "_comment": "Needs Node.js 20+. --isolated keeps the browser profile in memory; drop it to keep logins between sessions."
+  },
+  "configByPlatform": {
+    "win32": {
+      "command": "cmd",
+      "args": ["/c", "npx", "@playwright/mcp@latest", "--isolated"],
+      "_comment": "Needs Node.js 20+. --isolated keeps the browser profile in memory; drop it to keep logins between sessions."
+    }
+  },
+  "allowed-tools": {
+    "agents": {
+      "unikit-implement-coordinator": ["*"],
+      "unikit-implement-worker": ["*"]
+    },
+    "skills": {
+      "unikit-implement": ["*"],
+      "unikit-fix": ["*"],
+      "unikit-execute": ["*"],
+      "unikit-verify": ["*"]
+    }
+  }
+}

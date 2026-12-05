@@ -53,3 +53,9 @@ A manifest that names a renamed skill (`replaces`, `injections[].target`: `uniki
 ## Unity's own agent plugin
 
 When an AI agent runs the Unity CLI, the CLI suggests Unity's own agent plugin: under Claude Code it prints one line on stderr (`<claude-code-hint … value="unity@claude-plugins-official" />`, which Claude Code turns into an install offer), and for other agents the tip travels inside the JSON answer (`AGENT_PLUGIN_AVAILABLE`). That plugin carries a second set of rules for the same CLI, and two rule sets in one project may disagree. UniKit does not install or require the plugin. Every form UniKit prints carries `--quiet` except the version probe - the tsv listings too, now that the floor is CLI 1.1.0 - and `--quiet` hides the hint line (measured on 1.1.0), so UniKit's own calls do not show it; a command you or an agent run without `--quiet` may. The lines that install and upgrade the package carry `--no-skill`, so the CLI does not install its own `unity-pipeline` skill either. If you do not want the hint at all, set the environment variable Unity documents for it (`UNITY_NO_AGENT_HINTS`) in your own shell. If you do use the plugin, keep in mind that the agent follows both sets of instructions.
+
+## See Also
+
+- [Configuration](configuration.md#mcp-configuration) - engine bridges, their order and the rules trees
+- [Extensions](extensions.md) - manifests, injections and template variables
+- [Getting Started](getting-started.md) - `init`, `update` and the bridges of each engine

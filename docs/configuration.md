@@ -91,7 +91,7 @@ Two shapes worth calling out:
 | `engine` | Game engine identifier (`unity`, `godot`, `godot-net`, `unreal-engine-5`) |
 | `engineBridges.selected` | The selected engine bridges as `key → code` (an MCP-kind bridge: the vendor code it is registered under; a CLI-kind bridge: its binary). It is a **set**: any number of bridges. The **order** is not stored here - see [Bridge order, routing and the rule of a bridge](#bridge-order-routing-and-the-rule-of-a-bridge). A 2.x config kept the engine servers inside `mcp.servers`; `unikit-ai update` splits them - see [Migrating to 3.0.0](migration-3.0.0.md). |
 | `rulesRegistry` | Rules registry URL or local path. Defaults to the official `NintendaDev/unikit-ai-rules` URL. See [Rules Registry](rules-registry.md) for details. |
-| `mcp.servers` | Globally selected **universal** MCP servers (Context7, GitHub) as `key → code`. The **key** is the server's file id — the name of its JSON file under `mcp/universal/`, an internal identity that is never written anywhere else. The **value** is the vendor code UniKit registered that server under in the agent's settings file (`mcpServers.<code>`), stored per project because it is the only record of what was actually written. Configs written before 2.0.0 carry a bare `string[]` of file ids here and are converted on the next `unikit-ai init` / `unikit-ai update`. |
+| `mcp.servers` | Globally selected **universal** MCP servers (Context7, GitHub, Playwright) as `key → code`. The **key** is the server's file id — the name of its JSON file under `mcp/universal/`, an internal identity that is never written anywhere else. The **value** is the vendor code UniKit registered that server under in the agent's settings file (`mcpServers.<code>`), stored per project because it is the only record of what was actually written. Configs written before 2.0.0 carry a bare `string[]` of file ids here and are converted on the next `unikit-ai init` / `unikit-ai update`. |
 | `agents` | Array of installed agent configurations |
 | `agents[].id` | Agent identifier (`claude`) |
 | `agents[].skillsDir` | Where skills are installed |
@@ -329,7 +329,7 @@ The actualization mode sorts every leaf key of the template into one of six buck
 
 UniKit AI writes MCP server configuration into the file selected per agent: `.mcp.json` (Claude Code), `.codex/config.toml` (Codex CLI), `.cursor/mcp.json` (Cursor), `.qwen/settings.json` (Qwen Code), `opencode.json` (OpenCode), `.agents/mcp_config.json` (Antigravity), `.kimi-code/mcp.json` (Kimi Code), or `.mcp.json` (Universal / Other - the same file Claude Code uses, written by the same writer).
 
-The catalog has two parts. **Universal servers** (Context7, GitHub) live in `mcp/universal/` and are the first group of checkboxes in the wizard. **Engine bridges** live in `engine-bridges/<engine>/` and are the second group: an engine bridge is either an MCP server (kind `mcp`) or a command line (kind `cli`: the Unity CLI and the Unity Biome CLI today). A bridge of kind `cli` has **no entry** in any settings file; the rest of this page, up to [the Unity CLI](#unity-cli-order-1-kind-cli), is about servers that do.
+The catalog has two parts. **Universal servers** (Context7, GitHub, Playwright) live in `mcp/universal/` and are the first group of checkboxes in the wizard. **Engine bridges** live in `engine-bridges/<engine>/` and are the second group: an engine bridge is either an MCP server (kind `mcp`) or a command line (kind `cli`: the Unity CLI and the Unity Biome CLI today). A bridge of kind `cli` has **no entry** in any settings file; the rest of this page, up to [the Unity CLI](#unity-cli-order-1-kind-cli), is about servers that do.
 
 Every server carries two names, and keeping them apart is what the rest of this section rests on:
 
@@ -362,13 +362,15 @@ Four engine bridges are offered here, in the order of their `order` field - the 
 
 The Unity CLI (`unity`) is a command line, not an MCP server, so UniKit writes **no entry** for it into your agent's settings file. For a CLI bridge `init` / `update` record the selection in `engineBridges.selected`, give the skills that need it narrow shell permissions - `Bash(unity <verb> *)` for `command`, `status`, `recompile`, `test` and `--version` for the executors, `command --detail compact` for the planner and `self-update --check` for `/unikit` (and the same verbs as `PowerShell(unity <verb> *)` for the PowerShell tool on Windows - the two tools have separate permission rules), and nothing that installs, closes, signs in or updates - and describe how to call it in `.unikit/system/engine-bridges/BRIDGES.md`. Every call passes `--project-path`: a bare `unity` command can see every editor that is open on the machine. The status form is for diagnosis, not for polling: it contacts every open editor even when it is given a path, and an editor that runs an older Pipeline package logs a harmless "No command named" error line for each call.
 
-Requirements (the floors are printed in `BRIDGES.md`): the CLI at or above `1.1.0`, the package `com.unity.pipeline` at or above `1.0.1`, Unity at or above `6000.0`. The CLI floor is `1.1.0` because `--no-skill`, exit 18 for a call that a modal dialog holds, and the wait for a domain reload in `unity command` arrived in that version; the bridge was measured on CLI 1.1.0 with package 1.0.1. The wizard labels the bridge as found when `unity` is on your `PATH` (the search does not run it) and `ProjectSettings/ProjectVersion.txt` meets the engine floor. The default selection does not depend on detection.
+Requirements (the floors are printed in `BRIDGES.md`): the CLI at or above `1.1.0`, the package `com.unity.pipeline` at or above `1.0.1`, Unity at or above `6000.0`. The CLI floor is `1.1.0` because `--no-skill`, exit 18 for a call that a modal dialog holds, and the wait for a domain reload in `unity command` arrived in that version; the bridge was measured on CLI 1.1.0 with package 1.0.1 and also tested on CLI 1.3.0 (2026-12-05); the floors stay where they are. The wizard labels the bridge as found when `unity` is on your `PATH` (the search does not run it) and `ProjectSettings/ProjectVersion.txt` meets the engine floor. The default selection does not depend on detection.
 
 You install the CLI yourself (`winget install Unity.CLI`, `brew install --cask unity-cli`, or the installer script in the Unity documentation). `unity pipeline install --project-path "<project>" --no-skill` is run by an agent only after you confirm. Without the flag CLI 1.1.0 also installs its own `unity-pipeline` skill for the agent that runs the command (for Claude Code, into your user-wide skills folder), and so does `unity pipeline upgrade`, which UniKit prints with `--no-skill` too. An editor that is already open loads a new package only after it refreshes the project: bring its window forward and, when Auto Refresh is switched off in the editor (Hot Reload and similar plugins do that), use Assets > Refresh; until then it answers `STATUS_PIPELINE_LOAD_PENDING`. `/unikit` checks all of this at the end of setup and prints what is missing.
 
 On Windows in Git Bash, a scene-object path that begins with one slash (`/Player`) is rewritten into a file path before the CLI sees it and the editor answers that no such object exists; the notes in `BRIDGES.md` tell the agents to write such paths without the leading slash, with two slashes, or to use the instance id.
 
 It ships a small rules tree: checks for behaviour that was measured on a live editor and that Unity's own documentation does not describe. A tree adds **checks**, never removes a right. See [Engine bridge rules trees](#engine-bridge-rules-trees).
+
+**A modal dialog in the editor.** Nothing answers a modal dialog of the editor through the bridge: the agent reports its title and you answer it in the editor. The usual one is the save dialog (`Scene(s) Have Been Modified`) that a test run opens when a scene has unsaved changes. Left unanswered, it can hold the editor until you answer, or the run can cancel itself; Don't Save and a cancel lose the unsaved changes, so the agents ask you what to do with an unsaved scene before a test run. The status form names the dialog only at first; while it stays open (in the measurement, from about the fiftieth second) the status form answers as if no editor were running (exit 12, `STATUS_ALL_UNREACHABLE`), and the `available when` row of `BRIDGES.md` tells the agents to make one short call first, which names the dialog (exit 18), before they report the bridge unavailable. Measured on CLI 1.3.0 with package 1.0.1.
 
 **Unity's own agent plugin:** see [Migrating to 3.0.0](migration-3.0.0.md#unitys-own-agent-plugin).
 
@@ -463,7 +465,7 @@ It ships a rules tree: what UniKit AI has measured about this server and could n
 
 Relatedly, the tool listing is not a permission boundary. While a project is open with the addon enabled, the local daemon serves any process on the machine that can read the control token from the current user's profile, and nothing on that path asks for approval — the same trust boundary as any other local developer tool that exposes a running editor. This is a property of the product rather than of UniKit AI, and it is written here only because a list of fourteen names reads like a limit and is not one.
 
-This is the only config using [`configByPlatform`](#per-platform-configs) — its binary is an absolute path that differs on each OS. Its `env` objects are empty on purpose: the catalog arrives whole at connect time with full schemas, so there is no gating to lift and no variable this integration needs — the asymmetry with the flag Biome carries is a difference between the two servers, not an omission here.
+This is the only engine bridge using [`configByPlatform`](#per-platform-configs) — its binary is an absolute path that differs on each OS. Its `env` objects are empty on purpose: the catalog arrives whole at connect time with full schemas, so there is no gating to lift and no variable this integration needs — the asymmetry with the flag Biome carries is a difference between the two servers, not an omission here.
 
 #### GDAI Godot MCP (`order: 2`, paid)
 
@@ -562,7 +564,7 @@ Beyond those required fields, a catalog JSON may declare the optional fields bel
 | `rules` | Directory holding this bridge's rules tree, resolved relative to the JSON's own directory (`"rules/<bridge>/"`, under `engine-bridges/<engine>/rules/`). Delivered to `.unikit/system/engine-bridges/<bridge>/` — see [Engine bridge rules trees](#engine-bridge-rules-trees). Absent is a normal state, not a degraded one. |
 | `order` | The **default order** of the bridges of one engine - the `is_engine` entries of a single `engine-bridges/<engine>/` directory (ascending, 1-based; **required** for a bridge, unique within the directory). It is printed as the numbered table under `default order:` in `BRIDGES.md` and presents the wizard's list; it does **not** affect the order servers are written into a settings file, and your own order (`.unikit/bridges.yaml`) overrides it for the agents. |
 | `kind` | `mcp` (the default; an MCP server the agent's client talks to) or `cli` (a command line the agent runs). |
-| `cli` | For `kind: cli`, instead of `config`: `binary` (searched on `PATH`, the head of every grant), `projectFlag` (the option that names the project, in every form but the version probe), `shells` (the tools the grants are written for: `Bash`, `PowerShell`), `forms` (the command lines: `call`, `groups`, `group`, `tags`, `tag`, `search`, `list`, `schema`, `compile`, `status`, `ready`, `version`), `probes.package` (a project file to read for the installed package version) and `notes`. |
+| `cli` | For `kind: cli`, instead of `config`: `binary` (searched on `PATH`, the head of every grant), `projectFlag` (the option that names the project, in every form but the version probe), `shells` (the tools the grants are written for: `Bash`, `PowerShell`), `forms` (the command lines: `call`, `groups`, `group`, `tags`, `tag`, `search`, `list`, `schema`, `compile`, `status`, `ready`, `version`), `probes.package` (a project file to read for the installed package version), `notes` and `availabilityCheck` (text that `BRIDGES.md` prints in the `available when` row after its condition: the check the agent runs before it takes the bridge for unavailable). |
 | `setup[]` | Lines of preparation, printed in the `init` summary and in the bridge's block of `BRIDGES.md`: `by` is `human` or `agent-confirmed` (the agent runs it only after you confirm), `run` the line. |
 | `detect` | What the wizard may look at - without running anything - to label a detected bridge: `binary` (found on `PATH`), `projectVersionFile` and `versionPattern` (a pattern with one capture group that picks the engine version out of it). Detection does not change the selection. |
 | `requires` | The floors below which the bridge is unavailable: `engineVersion`, `cli`, `package`. Printed as `floor:` in `BRIDGES.md`. |
@@ -587,7 +589,7 @@ The first write has to be right: an entry already standing under our code is kep
 
 `config` (and each `configByPlatform` variant) may carry an `env` block, handed to the server process verbatim; the path tokens below expand inside its values too. UniKit AI uses it for exactly one thing today — see [`UNITY_MCP_NO_GATING`](#unity-biome-mcp-order-3) above.
 
-`config` may also carry **`_comment` as its last field**: a one-line hint addressed to whoever opens their own settings file. Every writer carries it through verbatim — Codex because it copies fields it does not recognise, OpenCode through a passthrough naming the key explicitly, since that writer assembles its output from a whitelist and would otherwise drop it. Nothing reads the value: no consumer changes behaviour depending on whether it is present, absent, or says something else entirely. The key is pinned to the `MCP_COMMENT_KEY` constant by a guard in `scripts/test-skills.sh` Part 5b, so the data and the writer cannot drift apart. [Context7](#context7) and [GitHub](#github) use it today.
+`config` may also carry **`_comment` as its last field**: a one-line hint addressed to whoever opens their own settings file. Every writer carries it through verbatim — Codex because it copies fields it does not recognise, OpenCode through a passthrough naming the key explicitly, since that writer assembles its output from a whitelist and would otherwise drop it. Nothing reads the value: no consumer changes behaviour depending on whether it is present, absent, or says something else entirely. The key is pinned to the `MCP_COMMENT_KEY` constant by a guard in `scripts/test-skills.sh` Part 5b, so the data and the writer cannot drift apart. [Context7](#context7), [GitHub](#github) and [Playwright](#playwright) use it today.
 
 **`docs` replaced a hand-written `instruction` field, and the removal is deliberate.** That field restated the vendor's own documentation, which is how it came to carry a measured-false claim about how much of the catalog was reachable. A URL rots more slowly than prose, and when it finally dies it answers 404 loudly instead of walking you through outdated steps in silence. The install facts themselves — engine version, prerequisites, plugin setup — belong to the vendor and are deliberately not mirrored here. A server that needs no setup at all simply omits `docs.repo` and contributes no line.
 
@@ -623,6 +625,8 @@ A catalog JSON may name the skills and subagents that receive its tools. For an 
 #### Per-platform configs
 
 `configByPlatform` wins when it has an entry for the current platform; otherwise the plain `config` is used. A platform outside the three known ids therefore falls back to `config` — and a server that has neither is skipped with a warning rather than failing the install.
+
+Two catalog entries use it, for two different reasons. [Fennara](#fennara-godot-ai-order-1-free) ships only `configByPlatform`, because its binary is a different absolute path on each OS. [Playwright](#playwright) ships a plain `config` and one `win32` variant that wraps the same `npx` command in `cmd /c`; macOS and Linux fall back to `config`.
 
 Two path tokens are expanded recursively through the selected config (in `command`, in any `args` element, in `env` values):
 
@@ -729,6 +733,36 @@ GitHub's official remote MCP server, offered in the wizard next to Context7 and 
 **Antigravity** documents no syntax for referencing an environment variable, so its settings file gets the placeholder `YOUR_GITHUB_PAT`. Replace it with the token yourself — and never commit `.agents/mcp_config.json` once it holds the token. `init` says so in the summary.
 
 **An older `github` entry is kept as it is.** An entry you wrote by hand, or one another tool left under the `github` key (a local `npx` server with a different token variable, a literal token), is not rewritten — the same rule that keeps a key you typed into Context7. `init` and `update` warn about it with a line ending in `does not match the catalog`, without printing its value: delete the entry and run `unikit-ai init` again.
+
+### Playwright
+
+```json
+{
+  "command": "npx",
+  "args": ["@playwright/mcp@latest", "--isolated"]
+}
+```
+
+On Windows (`configByPlatform.win32`):
+
+```json
+{
+  "command": "cmd",
+  "args": ["/c", "npx", "@playwright/mcp@latest", "--isolated"]
+}
+```
+
+Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) server lets the agent drive a real browser: open a page, click, type, read the console and take screenshots, working from the page's accessibility snapshot. In a game project, that means the web build: a Unity WebGL build or a Godot Web export served locally, or a web interface around the game. The wizard offers it next to Context7 and GitHub, **unchecked by default** (`preselect: false`). It runs on Node.js, it needs a browser, and not every game has a web build.
+
+**What is granted.** Every tool (`*`) goes to `/unikit-implement`, `/unikit-fix`, `/unikit-execute`, `/unikit-verify` and to the implement worker and coordinator. The grant is a wildcard rather than a list because the server starts as `@latest` and its tool names change between releases, so a list would go stale. The planner, the review sidecar, `/unikit-bridge-trap` and the game-design skills get nothing. The skills do not name the server. The grant makes its tools available, and the agent uses them when a task needs a browser.
+
+**`--isolated`.** The browser profile lives in memory and is dropped when the browser closes, so two agent sessions never compete for one profile directory on disk. Without the flag, the second session fails with `Browser is already in use … use --isolated`. The price is that logins and cookies do not outlive the session. To keep them, remove `--isolated` from the entry in your settings file. `update` leaves an edited entry alone (rule 3 of [What UniKit writes into your settings file](#what-unikit-writes-into-your-settings-file)).
+
+**Windows.** On native Windows, the entry is written as `cmd /c npx …`. There, `npx` is a batch file (`npx.cmd`), and a program that starts it without a shell gets `ENOENT`: a Node.js `spawn('npx')` fails this way, while `spawn('cmd', ['/c', 'npx', …])` starts. With the wrapper, the command starts whether or not a client uses a shell. Every agent gets the same wrapped command. It has been checked from Node.js and from a shell (`cmd /c npx @playwright/mcp@latest --help`) but not inside each client. macOS and Linux get the plain `npx` command.
+
+**`@latest`.** npx fetches the newest release on each start. An entry already in your settings file is never rewritten, so when the catalog later changes the command (another flag, a pinned version), delete the `playwright` entry and run `unikit-ai update` to pick up the change.
+
+**Requirements.** The server needs Node.js 20 or newer on `PATH`. It uses the installed Google Chrome by default (the `chrome` channel). If Chrome is missing, the server's error names the command that installs a browser for it: `npx @playwright/mcp install-browser chrome`. When the server is selected, `init` prints one line pointing at the vendor's README.
 
 ## Rules Manifest
 

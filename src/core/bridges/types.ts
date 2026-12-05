@@ -93,4 +93,9 @@ export interface BridgeCli {
   probes?: { package?: BridgeFileProbe };
   /** one-line cautions printed under the block in BRIDGES.md */
   notes?: string[];
+  /**
+   * the check a reader of the `available when` row runs before it takes the bridge for unavailable (a short call
+   * that tells a held editor from a missing one); printed after the condition of that row, behind `; `
+   */
+  availabilityCheck?: string;
 }
