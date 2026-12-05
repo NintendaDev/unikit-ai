@@ -15,6 +15,9 @@ const LOG_COMPONENT = 'adapter-cli';
 const WILDCARD = '*';
 const KEY_PATH_SEPARATOR = ' > ';
 const FLOOR_PART_SEPARATOR = '; ';
+const AVAILABILITY_CHECK_SEPARATOR = '; ';
+const AVAILABLE_WHEN_STATUS = 'the status form answers without an error';
+const AVAILABLE_WHEN_VERSION = ' and the version probe is at or above the floor';
 
 type Row = [field: string, value: string];
 
@@ -48,6 +51,15 @@ function probePackageValue(probe: BridgeFileProbe): string {
     ? `; when the file or the key is missing, ${read(probe.fallback.file, probe.fallback.path)} (the requested version: an open editor loads it only after it refreshes the project)`
     : '';
   return `${read(probe.file, probe.path)}${fallback}`;
+}
+
+/**
+ * The value of the `available when` row: the status condition, the version floor when the card probes the version
+ * against one, and the card's own check behind a separator when it has one.
+ */
+function availableWhenValue(cli: BridgeCli, versionIsFloored: boolean): string {
+  const condition = `${AVAILABLE_WHEN_STATUS}${versionIsFloored ? AVAILABLE_WHEN_VERSION : ''}`;
+  return cli.availabilityCheck === undefined ? condition : `${condition}${AVAILABILITY_CHECK_SEPARATOR}${cli.availabilityCheck}`;
 }
 
 /** A row for a form of the card, or no row when the card has no such form. */
@@ -97,7 +109,7 @@ export const cliAdapter: BridgeAdapter = {
         ...formRow('probe version', forms.version),
         ...packageProbe,
         ...floorRow,
-        ['available when', `the status form answers without an error${versionIsFloored ? ' and the version probe is at or above the floor' : ''}`],
+        ['available when', availableWhenValue(cli, versionIsFloored)],
       ],
       notes: cli.notes ?? [],
     };
