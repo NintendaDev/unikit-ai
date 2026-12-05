@@ -33,8 +33,8 @@ Creating a script file through the bridge starts an import and a domain reload b
 | scene-1 | scene | before a whole-scene read the nesting depth is below sixty-three: an answer that only calls the response format invalid is the depth, not the connection, and a chain several hundred deep hangs the command lane |
 | scene-2 | scene | before a scene is opened or created in place of the current one, every open scene was saved - the call neither asks nor warns |
 | scene-3 | scene | a path used as a target names one object across all open scenes: with the same path in two scenes the object of the inactive one may be taken without a word - address by instance id, or by global id when the scene is a saved asset |
-| scene-4 | scene | before a test run no open scene had unsaved changes, and what happened to any that had was the user's answer: an unsaved scene makes the run open a modal save dialog that holds every call until its timeout, and when nobody answers the run cancels itself and the unsaved changes are gone |
-| scene-5 | scene | a read of the open scenes that was queued behind a test run was taken again after the run: a read that waits behind the run can describe the temporary scene the test runner opens |
+| scene-4 | scene | before a test run no open scene had unsaved changes, and what happened to any that had was the user's answer: an unsaved scene makes the run open a modal save dialog that holds every call until its timeout; left unanswered, it can hold every call until a person answers, or the run can cancel itself - never wait for the cancel; an answer without saving, like the cancel, loses the unsaved changes and can leave the editor on an untitled scene |
+| scene-5 | scene | a read of the open scenes that was queued behind a test run, or made right after the run answered, was taken again: either read can describe the temporary scene the test runner opens, and the next read waits until the scenes are back |
 | compile-1 | compile | after entering play mode the editor's play state says it is playing: a text of success with a stopped state means the entry was refused, and the reason is in the console |
 | compile-2 | compile | a compile failure is read from the failed flag and the error list of the compile answer; reads after a failed compile describe the last good build |
 | console-1 | console | a clean read of errors after a noisy run was checked against the dropped flag and the editor's own error counters: the buffer holds two thousand entries and a flood pushes an error out |
@@ -49,7 +49,7 @@ Creating a script file through the bridge starts an import and a domain reload b
 
 ## Irreversible
 
-Unsaved scene edits are gone for good when a scene is opened or created in place of the current one, when a test run on an unsaved scene cancels itself, and when the editor has to be restarted after a hung call; the editor's undo journal brings none of them back. Save, and commit, before the phase that does any of them.
+Unsaved scene edits are gone for good when a scene is opened or created in place of the current one, when the save dialog of a test run on an unsaved scene is answered without saving or the run is cancelled, and when the editor has to be restarted after a hung call; the editor's undo journal brings none of them back. Save, and commit, before the phase that does any of them.
 
 ## Lane
 

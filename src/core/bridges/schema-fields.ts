@@ -237,5 +237,10 @@ export function parseCli(raw: unknown, fileName: string): BridgeCli | undefined 
     }
     if (notes.length > 0) cli.notes = notes;
   }
+
+  if (raw.availabilityCheck !== undefined) {
+    if (isNonEmptyString(raw.availabilityCheck)) cli.availabilityCheck = raw.availabilityCheck;
+    else logWarn(LOG_COMPONENT, `dropped cli.availabilityCheck in ${fileName}: expected a non-empty string`);
+  }
   return cli;
 }

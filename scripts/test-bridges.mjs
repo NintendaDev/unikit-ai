@@ -1072,15 +1072,19 @@ await group('UT-2', async () => {
     report('UT-2', 'the Unity CLI Check table keeps the rows for a timed-out test call and for reading a test answer whole', UT_CHECK_ROWS.length, violations);
 });
 
-// ── UT-3: the Unity CLI tree follows the measurement of 2026-11-29 (CLI 1.1.0, package 1.0.1) ──
+// ── UT-3: the Unity CLI tree follows the measurements of 2026-11-29 (CLI 1.1.0) and 2026-12-05 (CLI 1.3.0) ──
 //
-// A test run on an unsaved scene opens a modal save dialog that holds every call until its timeout, and when
-// nobody answers the run cancels itself and the unsaved changes are gone; a read queued behind a run can describe
-// the temporary scene of the test runner; a queued call waits as long as its own timeout allows, nothing refuses
-// it after a minute; the compile answer did not lag behind; a filter that matches no test is refused. A file of
-// the tree that is missing is a violation, not a skip.
+// A test run on an unsaved scene opens a modal save dialog that holds every call until its timeout; left
+// unanswered it held every call until a person answered (2026-12-05, 13 minutes) or the run cancelled itself
+// (2026-11-29, about 90 seconds), so the row names both and promises neither; a read queued behind a run, or made
+// right after it answered, can describe the temporary scene of the test runner; a queued call waits as long as its
+// own timeout allows, nothing refuses it after a minute; the compile answer did not lag behind; a filter that
+// matches no test is refused. A file of the tree that is missing is a violation, not a skip.
 
-const UT3_SCENE4_PHRASES = ['modal save dialog', 'cancels itself', "the user's answer"];
+const UT3_SCENE4_PHRASES = ['modal save dialog', 'until a person answers', 'cancel itself', "the user's answer"];
+// The wording of 2026-11-29 that promised the cancel; a row that still says it tells the agent to wait for it.
+const UT3_SCENE4_RETIRED = 'the run cancels itself';
+const UT3_SCENE5_AFTER_RUN = 'right after the run answered';
 
 await group('UT-3', async () => {
     const violations = [];
@@ -1118,6 +1122,7 @@ await group('UT-3', async () => {
             for (const phrase of UT3_SCENE4_PHRASES) {
                 if (!(scene4[2] ?? '').includes(phrase)) violations.push(`${indexFile}: scene-4 lost "${phrase}"`);
             }
+            if ((scene4[2] ?? '').includes(UT3_SCENE4_RETIRED)) violations.push(`${indexFile}: scene-4 still promises that "${UT3_SCENE4_RETIRED}"`);
         }
         scanned++;
         const scene5 = rows.find((cells) => cells[0] === 'scene-5');
@@ -1125,6 +1130,7 @@ await group('UT-3', async () => {
         else {
             if (scene5[1] !== 'scene') violations.push(`${indexFile}: scene-5 is filed under "${scene5[1]}", expected "scene"`);
             if (!(scene5[2] ?? '').includes('temporary scene')) violations.push(`${indexFile}: scene-5 lost "temporary scene"`);
+            if (!(scene5[2] ?? '').includes(UT3_SCENE5_AFTER_RUN)) violations.push(`${indexFile}: scene-5 lost the read made "${UT3_SCENE5_AFTER_RUN}"`);
         }
         scanned++;
         const lane = sectionOf(index, '## Lane');
@@ -1149,7 +1155,7 @@ await group('UT-3', async () => {
         if (tests.length !== 1) violations.push(`${verificationFile}: ${tests.length} rows start with "| tests |", expected exactly one`);
         else if (!tests[0].includes('matches nothing')) violations.push(`${verificationFile}: the tests row lost "matches nothing"`);
     }
-    report('UT-3', 'the Unity CLI tree follows the measurement of 2026-11-29: the unsaved-scene dialog, the temporary scene, the lane, the compile answer, the empty filter', scanned, violations);
+    report('UT-3', 'the Unity CLI tree follows the measurements of 2026-11-29 and 2026-12-05: the unsaved-scene dialog with both outcomes, the temporary scene, the lane, the compile answer, the empty filter', scanned, violations);
 });
 
 // ── BR-2b: the cli kind stays inside the points of the adapter ───────────────
@@ -1214,6 +1220,17 @@ await group('BR-2d', async () => {
     assertEq('BR-2d', 'a form without the project flag is dropped, except the version probe',
         [noFlag.result?.cli.forms.status, noFlag.result?.cli.forms.version], [undefined, 'tool --version']);
 
+    const withCheck = (availabilityCheck) => parsed({ cli: cliBlock({ availabilityCheck }) });
+    const keptCheck = withCheck('run the short call first');
+    assertEq('BR-2d', 'a non-empty cli.availabilityCheck is kept, with no warning',
+        [keptCheck.result?.cli.availabilityCheck, keptCheck.lines.length], ['run the short call first', 0]);
+    for (const [label, value] of [['a number', 12], ['an empty string', '']]) {
+        const dropped = withCheck(value);
+        assertEq('BR-2d', `a cli.availabilityCheck that is ${label} is dropped with exactly one warning, the entry survives`,
+            [dropped.result?.cli !== undefined, dropped.result?.cli.availabilityCheck, dropped.lines.length, dropped.lines[0]?.includes('dropped cli.availabilityCheck in c.json') ?? false],
+            [true, undefined, 1, true]);
+    }
+
     assertEq('BR-2d', 'a binary with a path separator drops the entry', parsed({ cli: cliBlock({ binary: 'bin/tool' }) }).result, null);
     assertEq('BR-2d', 'a project flag that is not an option drops the entry', parsed({ cli: cliBlock({ projectFlag: 'project-path' }) }).result, null);
 
@@ -1242,7 +1259,8 @@ await group('BR-2d', async () => {
 
 // ── BR-2c: the Unity CLI card keeps the forms that were measured, not the ones that were documented ──
 //
-// Measured on CLI 1.1.0 and package 1.0.1 on 2026-11-29, the floors of the card. The whole-catalog
+// Measured on CLI 1.1.0 and package 1.0.1 on 2026-11-29, the floors of the card, and also tested on
+// CLI 1.3.0 on 2026-12-05 without moving them. The whole-catalog
 // command of the early betas is gone (1.0.0-beta.15), so the planner lists the catalog through
 // `command --detail compact` and holds that grant and no broader one. A tsv listing with --quiet keeps
 // its rows and gets a header built by the CLI; the call form asks for json, because ndjson with --quiet
@@ -1251,7 +1269,7 @@ await group('BR-2d', async () => {
 // no project path). These checks keep a later edit from walking back to a shape nobody measured.
 
 const UNITY_CLI_CARD = 'engine-bridges/unity/unity-cli.json';
-const MIN_CARD_CHECKS = 33;
+const MIN_CARD_CHECKS = 38;
 
 await group('BR-2c', async () => {
     const { parseMcpServerEntry } = await dist('core/mcp-schema.js');
@@ -1317,6 +1335,16 @@ await group('BR-2c', async () => {
     check(noteHas('an error for the available when row'), 'a note says that STATUS_PIPELINE_LOAD_PENDING with exit 0 is an error for the available when row');
     check(noteHas('Measured on CLI 1.1.0 and package 1.0.1', 'detail parameter'), 'a note names the measured versions and asks to list the commands with a detail parameter again');
     check(!notes.some(note => note.includes('Never put --quiet') || note.includes('names no --format')), 'no note keeps the facts of the early betas (no --quiet on tsv, the summary-line default)');
+    // 2026-12-05, CLI 1.3.0 with package 1.0.1: the floors stay (the forms answer as on 1.1.0); a call held by a
+    // modal dialog answers exit 18 with an envelope on stdout; while the dialog stays the status form answers
+    // exit 12 STATUS_ALL_UNREACHABLE and only a short call names the dialog; an unanswered dialog of a test run
+    // held the editor for 13 minutes where on 2026-11-29 the run cancelled itself, so nothing waits for the cancel.
+    check(noteHas('Also tested on CLI 1.3.0'), 'a note says that the bridge was also tested on CLI 1.3.0');
+    check(noteHas('exit 18', 'an envelope on stdout', 'EDITOR_BLOCKED_BY_DIALOG'), 'a note says that a call held by a modal dialog answers exit 18 with an envelope on stdout');
+    check(noteHas('STATUS_ALL_UNREACHABLE', 'short call'), 'a note says that the status form answers STATUS_ALL_UNREACHABLE while a dialog stays and that a short call names it');
+    check(noteHas('never wait for the cancel'), 'a note says that nothing waits for an unanswered test run to cancel itself');
+    check(typeof cli.availabilityCheck === 'string' && cli.availabilityCheck.includes('exit 12') && cli.availabilityCheck.includes('EDITOR_BLOCKED_BY_DIALOG'),
+        'the card tells a held editor from a missing one before the bridge is taken for unavailable (cli.availabilityCheck: exit 12, then EDITOR_BLOCKED_BY_DIALOG)');
     const setupRuns = (entry.setup ?? []).map(line => line.run);
     const pipelineRuns = setupRuns.filter(run => run.includes('pipeline install') || run.includes('pipeline upgrade'));
     check(setupRuns.some(run => run.includes('pipeline install')) && setupRuns.some(run => run.includes('pipeline upgrade'))
@@ -1790,8 +1818,24 @@ await group('BR-3c', async () => {
     const packageProbe = rowOf(rows, 'probe package');
     assertEq('BR-3c', 'the package probe reads Packages/packages-lock.json and falls back to Packages/manifest.json',
         [packageProbe.includes('read `Packages/packages-lock.json`'), packageProbe.includes('read `Packages/manifest.json`'), /\bunity\s/.test(packageProbe)], [true, true, false]);
-    assertEq('BR-3c', 'availability names the floor when the version can be probed',
-        rows.includes('| available when | the status form answers without an error and the version probe is at or above the floor |'), true);
+    // The `available when` row: the shared condition, the version floor when the card probes the version against one,
+    // and the card's own `cli.availabilityCheck` behind `; ` when it has one.
+    const availableWhen = 'the status form answers without an error';
+    const floored = `${availableWhen} and the version probe is at or above the floor`;
+    const soloRows = (fileId, entry) => {
+        const solo = renderBridgesManifest({ engineId: 'unity', bridges: [{ fileId, entry, hasRulesTree: false }], unselected: [], settingsFiles: ['.mcp.json'] }).split('\n');
+        // fieldRows stops at the first line after the table, so the rest of the file needs no cut.
+        return fieldRows(solo.slice(solo.indexOf(`## ${fileId}`) + 1));
+    };
+    assertEq('BR-3c', 'availability names the floor and then the check of the card (unity-cli)',
+        [typeof card.cli.availabilityCheck, rowOf(rows, 'available when')], ['string', `| available when | ${floored}; ${card.cli.availabilityCheck} |`]);
+    const biomeCli = discovered.get('unity-biome-cli');
+    assertEq('BR-3c', 'a card without availabilityCheck keeps the row as it was (unity-biome-cli)',
+        [biomeCli !== undefined, biomeCli?.cli?.availabilityCheck, rowOf(biomeCli ? soloRows('unity-biome-cli', biomeCli) : [], 'available when')],
+        [true, undefined, `| available when | ${floored} |`]);
+    const unfloored = { ...card, key: 'tool-cli', code: 'tool', requires: undefined, cli: { ...card.cli, availabilityCheck: 'run the short call first' } };
+    assertEq('BR-3c', 'a card with availabilityCheck and no CLI floor prints the shared condition and then the check',
+        rowOf(soloRows('tool-cli', unfloored), 'available when'), `| available when | ${availableWhen}; run the short call first |`);
     const afterNotes = block.slice(block.indexOf('Notes:') + 1);
     assertEq('BR-3c', 'every note of the card is printed under Notes:', afterNotes.slice(0, afterNotes.indexOf('')).length, card.cli.notes.length);
     assertEq('BR-3c', 'the preparation is a table that says who performs each line',
