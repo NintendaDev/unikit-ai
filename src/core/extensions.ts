@@ -3,7 +3,7 @@ import { execSync } from 'child_process';
 import semver from 'semver';
 import {
   readJsonFile, fileExists,
-  copyDirectory, ensureDir, removeDirectory, listDirectories,
+  ensureDir, removeDirectory, listDirectories,
 } from '../utils/fs.js';
 import type { ExtensionRecord } from './config.js';
 import { parseInjections, type ExtensionInjection } from './extension-injections-schema.js';
@@ -13,14 +13,18 @@ import { SKILL_DIR_NAME_MESSAGES } from './constants-skill-dir.js';
 import {
   deriveReplacedSkills, listExtensionItems, normalizeToItems, type ExtensionSelection,
 } from './extension-selection.js';
+import { parseManifestFields, type ExtensionSetting } from './extension-manifest-fields.js';
+import { collectExtensionPackage, copyExtensionPackage, type ExtensionPackage } from './extension-package.js';
+import { validateExtensionName } from './extension-name.js';
 
 export type { ExtensionInjection, PositionInjection, PointInjection } from './extension-injections-schema.js';
+export type { ExtensionSetting, ExtensionSettingType } from './extension-manifest-fields.js';
+export { validateExtensionName, validateNewExtensionName } from './extension-name.js';
 
 // --- Constants ---
 
 const MANIFEST_FILENAME = 'extension.json';
 const EXTENSIONS_DIR = '.unikit/extensions';
-const EXT_NAME_PATTERN = /^[a-zA-Z0-9_@][\w.@/-]*$/;
 
 // --- Types ---
 
@@ -45,6 +49,10 @@ export interface ExtensionManifest {
   replaces?: Record<string, string>;
   injections?: ExtensionInjection[];
   mcpServers?: ExtensionMcpServer[];
+  /** What the extension needs at run time beyond what the manifest names (DEC-025): paths, normalised. */
+  files?: string[];
+  /** Keys of `extensions.<name>.` in `config.yaml` (DEC-017). */
+  settings?: ExtensionSetting[];
 }
 
 export type ExtensionSourceType = 'local' | 'git' | 'github';
@@ -92,17 +100,6 @@ export function classifySource(raw: string): ExtensionSource {
 }
 
 // --- Validation ---
-
-export function validateExtensionName(name: string): string | null {
-  if (!name) return 'Extension name is required';
-  if (name.includes('..')) return 'Extension name must not contain ".." (path traversal)';
-  if (path.isAbsolute(name)) return 'Extension name must not be an absolute path';
-  if (!EXT_NAME_PATTERN.test(name)) {
-    return `Extension name must start with alphanumeric/_ /@ and contain only word chars, dots, @, /, -`;
-  }
-
-  return null;
-}
 
 export function validateManifest(manifest: unknown): { valid: true; manifest: ExtensionManifest } | { valid: false; error: string } {
   if (!manifest || typeof manifest !== 'object') {
@@ -205,6 +202,10 @@ export function validateManifest(manifest: unknown): { valid: true; manifest: Ex
     }
   }
 
+  // Validate files and settings (extension-manifest-fields.ts)
+  const fields = parseManifestFields(m);
+  if (!fields.ok) return { valid: false, error: fields.error };
+
   // The renamed base skills an extension names (replaces, injection targets) are read under their new names.
   return {
     valid: true,
@@ -218,6 +219,7 @@ export function validateManifest(manifest: unknown): { valid: true; manifest: Ex
       replaces: m.replaces as Record<string, string> | undefined,
       injections,
       mcpServers: m.mcpServers as ExtensionMcpServer[] | undefined,
+      ...fields.value,
     }, m.name as string),
   };
 }
@@ -351,23 +353,31 @@ export function getExtensionDir(projectDir: string, extensionName: string): stri
   return path.join(projectDir, EXTENSIONS_DIR, extensionName);
 }
 
+/**
+ * Writes the extension's own files into `.unikit/extensions/<name>/` (ADR-0003); returns what was copied.
+ * The package is collected BEFORE the previous copy goes, so a refused `files` entry leaves it as it was.
+ */
 export async function commitExtensionInstall(
   projectDir: string,
   resolved: ResolvedExtension,
-): Promise<void> {
+  collected?: ExtensionPackage,
+): Promise<ExtensionPackage> {
   const targetDir = getExtensionDir(projectDir, resolved.manifest.name);
+  const pkg = collected ?? await collectExtensionPackage(resolved);
 
   // Remove previous version if exists
   await removeDirectory(targetDir);
   await ensureDir(targetDir);
 
   // Copy extension files
-  await copyDirectory(resolved.localPath, targetDir);
+  await copyExtensionPackage(pkg, resolved.localPath, targetDir);
 
   // Clean up git clone temp dir
   if (resolved.source.type === 'git' || resolved.source.type === 'github') {
     await removeDirectory(resolved.localPath);
   }
+
+  return pkg;
 }
 
 export async function removeExtensionFiles(

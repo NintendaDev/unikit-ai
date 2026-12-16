@@ -70,6 +70,7 @@ child_start helpskill   bash "$SCRIPT_DIR/test-help-skill.sh"
 child_start grepshim    bash "$SCRIPT_DIR/test-grep-shim.sh"
 child_start treehash    node "$SCRIPT_DIR/test-tree-hash.mjs"
 child_start engineset   bash "$SCRIPT_DIR/test-engine-set.sh"
+child_start extpkg      bash "$SCRIPT_DIR/test-extension-package.sh"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -15001,6 +15002,23 @@ if [[ $EXT_SELECTION_SMOKE_EXIT -eq 0 ]]; then
 else
     fail "extension selection smoke tests"
     echo "$EXT_SELECTION_SMOKE_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 10d: extension acceptance smoke tests (scripts/test-extension-package.sh, XP-1…XP-14)
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 10d: extension acceptance smoke tests${NC}"
+
+child_wait extpkg
+EXT_PACKAGE_SMOKE_OUTPUT="$CHILD_OUTPUT"
+EXT_PACKAGE_SMOKE_EXIT="$CHILD_EXIT"
+
+if [[ $EXT_PACKAGE_SMOKE_EXIT -eq 0 ]]; then
+    pass "extension acceptance smoke tests"
+    echo "$EXT_PACKAGE_SMOKE_OUTPUT" | grep '✓' | sed 's/^/    /'
+else
+    fail "extension acceptance smoke tests"
+    echo "$EXT_PACKAGE_SMOKE_OUTPUT" | sed 's/^/      /'
 fi
 
 # ─────────────────────────────────────────────
