@@ -17,17 +17,30 @@ export const EXTENSION_SETTING_ENUM_TYPE = 'enum';
 /** Subject `relativePathError` names in the reason of a bad `files[]` entry. */
 export const FILES_PATH_SUBJECT = 'it';
 
+/** The manifest file of an extension. */
+export const EXTENSION_MANIFEST_FILE = 'extension.json';
+
 /** The directory git keeps its data in: never part of a copy, never allowed in `files`. */
 export const GIT_DIR_NAME = '.git';
 /** Separator git puts between the entries of `ls-files -z`. */
 export const GIT_LS_FILES_SEPARATOR = '\0';
 /** Upper bound of the `git ls-files` output (bytes): a large repository must not cut the list. */
 export const GIT_LS_FILES_MAX_BUFFER = 2 ** 30;
+/** The listing runs no hook of the extension's own repository (`core.fsmonitor` is a command). */
+export const GIT_LS_FILES_CONFIG = ['-c', 'core.quotepath=off', '-c', 'core.fsmonitor=false'] as const;
+/** Variables of the caller that would point git at another repository than the extension folder. */
+export const GIT_LOCATION_ENV_VARS = [
+  'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+] as const;
 
 /** Files whose text the acceptance scans for paths into the extension's own folder (DEC-026). */
 export const EXTENSION_PATH_SCAN_EXTENSIONS = ['.md', '.py', '.mjs', '.js', '.cjs', '.ts', '.sh', '.ps1'] as const;
 /** Characters that follow a path written as a template (`<file>`, `*.py`, `{{…}}`): such a path is not checked. */
 export const EXTENSION_PATH_TEMPLATE_CHARS = ['<', '*', '{'] as const;
+/** Characters inside a path that make it a template of a shell or script (`$NAME`, `%NAME%`): not checked. */
+export const EXTENSION_PATH_VARIABLE_CHARS = ['$', '%'] as const;
+/** Where the path part of a link ends: an anchor or a query. */
+export const EXTENSION_PATH_SUFFIX_RE = /[#?].*$/;
 /** Engine the block syntax is checked with: any known id parses every block the same way. */
 export const EXTENSION_ENGINE_BLOCK_PROBE_ENGINE = 'unity';
 
@@ -48,9 +61,19 @@ export const EXTENSION_PACKAGE_MESSAGES = {
   settingsEnumValues: (i: number) => `"settings[${i}].values" must be a non-empty array of unique strings for type enum`,
   settingsValuesNotAllowed: (i: number) => `"settings[${i}].values" is only allowed for type enum`,
   settingsBadDescription: (i: number) => `"settings[${i}].description" must be a string`,
+  settingsOverlap: (section: string, key: string) =>
+    `"settings" key "${section}" is a section of key "${key}" — one key cannot hold a value and other keys`,
 
   gitUnavailable: (name: string, reason: string) => `${name}: git ls-files unavailable (${reason}) — copying everything except .git`,
   gitManifestNotListed: (name: string) => `${name}: git does not list extension.json here (ignored folder) — copying everything except .git`,
+  linkOutside: (name: string, rel: string) => `${name}: ${rel} points outside the extension — not copied`,
+  nestedRepository: (name: string, rel: string, files: number) => `${name}: ${rel} is a repository of its own — ${files} file(s) by its git list`,
+  namedPathDropped: (rel: string, reason: string) => `"${rel}" is named by extension.json but not copied — ${reason}`,
+  namedPathIgnored: 'ignored by git: commit it or un-ignore it',
+  namedPathOutside: 'it is a link outside the extension',
+  namedPathSpelled: (actual: string) => `the path on disk is spelled "${actual}"`,
+  renamedSource: (installed: string, renamed: string) =>
+    `extension "${installed}": its source now names itself "${renamed}" — remove it and add the source again to install it under the new name`,
   filesNoMatch: (entry: string) => `"files" entry "${entry}" matches no file of the extension (missing, or ignored by git)`,
   noGitHint: (name: string) => `extension "${name}": copied everything except .git — list what it needs at run time in "files" of extension.json to copy less`,
   packageSummary: (name: string, files: number, rule: string, narrowed: boolean) => `${name}: ${files} file(s), rule=${rule}${narrowed ? '+files' : ''}`,

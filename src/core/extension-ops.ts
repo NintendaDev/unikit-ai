@@ -8,7 +8,7 @@ import {
   type ResolvedExtension, type ExtensionManifest,
   commitExtensionInstall, removeExtensionFiles, getExtensionDir,
   loadExtensionManifest, buildExtensionRecord, checkReplacementConflicts,
-  findExtensionRecord,
+  findExtensionRecord, validateNewExtensionName,
 } from './extensions.js';
 import {
   listExtensionItems, filterManifest, priorSelectionOf, decideSelection, normalizeToItems,
@@ -298,6 +298,11 @@ export async function commitResolvedExtension(
 
   // What was installed before, read before anything is changed (reads the disk only).
   const previousRecord = findExtensionRecord(existingExtensions, manifest.name);
+  // A name not installed yet is a NEW extension on every path — `extension add` and a refresh alike (DEC-023).
+  if (!previousRecord) {
+    const nameError = validateNewExtensionName(manifest.name);
+    if (nameError) throw new Error(nameError);
+  }
   const existingDir = getExtensionDir(projectDir, manifest.name);
   const hasExisting = await fileExists(existingDir);
   const previousManifest = hasExisting ? await loadExtensionManifest(existingDir) : null;

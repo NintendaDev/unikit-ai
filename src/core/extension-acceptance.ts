@@ -8,7 +8,7 @@ import path from 'path';
 import { listFilesRecursive, readTextFile } from '../utils/fs.js';
 import { logInfo } from '../utils/log.js';
 import type { ExtensionManifest } from './extensions.js';
-import { collectPointInjectionFiles, isPointInjection } from './extension-injections-schema.js';
+import { collectPointInjectionFiles, isPointInjection, relativePathError } from './extension-injections-schema.js';
 import { planEngineOverlay } from './engine-files.js';
 import { applyEngineFilter, findEngineBlockIds } from './engine-filter.js';
 import { isKnownEngineId } from './engines.js';
@@ -18,7 +18,9 @@ import {
   EXTENSION_PACKAGE_LOG_COMPONENT,
   EXTENSION_PACKAGE_MESSAGES,
   EXTENSION_PATH_SCAN_EXTENSIONS,
+  EXTENSION_PATH_SUFFIX_RE,
   EXTENSION_PATH_TEMPLATE_CHARS,
+  EXTENSION_PATH_VARIABLE_CHARS,
 } from './constants-extension-package.js';
 
 export type AcceptanceFindingKind =
@@ -43,6 +45,10 @@ const TRAILING_SLASHES = /\/+$/;
 /** Trailing punctuation of a path written at the end of a sentence (`…/x.py.`, `…/x.py:`). */
 const TRAILING_PUNCTUATION = /[.:]+$/;
 const PATH_CHARS = String.raw`[^\s\x60'"()<>\[\]{}|,;*]*`;
+/** Either separator: a path written on Windows uses `\`. */
+const SEPARATOR = String.raw`[\\/]`;
+/** Label of a path that is the subject of a check, not a real file (`relativePathError`). */
+const SKILL_PATH_SUBJECT = 'skill path';
 
 interface SortableFinding extends AcceptanceFinding {
   sortKey: string;
@@ -64,9 +70,11 @@ function codeUnitCompare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Skill folders of the FULL manifest: `skills[]` and the keys of `replaces`. */
+/** Skill folders of the FULL manifest: `skills[]` and the keys of `replaces` — only those inside the extension. */
 function skillPathsOf(manifest: ExtensionManifest): string[] {
-  return [...new Set([...(manifest.skills ?? []), ...Object.keys(manifest.replaces ?? {})].map(normalizeNamed))];
+  return [...new Set([...(manifest.skills ?? []), ...Object.keys(manifest.replaces ?? {})]
+    .filter(skillPath => relativePathError(skillPath, SKILL_PATH_SUBJECT) === null)
+    .map(normalizeNamed))];
 }
 
 /** Step 1: unknown `engines/<dir>/` and `engines/<id>/SKILL.md` of every skill folder. */
@@ -117,12 +125,34 @@ function checkEngineBlocks(rel: string, text: string): SortableFinding[] {
 }
 
 function pathPattern(name: string): RegExp {
-  return new RegExp(String.raw`(?:\.unikit|\{\{unikit_project_dir\}\})\/extensions\/${escapeRegExp(name)}\/(${PATH_CHARS})`, 'g');
+  const escapedName = name.split('/').map(escapeRegExp).join(SEPARATOR);
+  return new RegExp(
+    String.raw`(?:\.unikit|\{\{unikit_project_dir\}\})${SEPARATOR}extensions${SEPARATOR}${escapedName}${SEPARATOR}(${PATH_CHARS})`,
+    'g',
+  );
+}
+
+/**
+ * The checked form of a referenced path, or null when it is not a path of a file: the anchor or query of
+ * a link is cut, a shell or script variable (`$NAME`, `%NAME%`) makes it a template, `./` and `..` are
+ * resolved, and a path that leaves the extension folder is not this check's business.
+ */
+function normalizeReferenced(raw: string): string | null {
+  let value = raw.replaceAll('\\', '/').replace(EXTENSION_PATH_SUFFIX_RE, '');
+  if (EXTENSION_PATH_VARIABLE_CHARS.some(char => value.includes(char))) return null;
+  value = value.replace(TRAILING_PUNCTUATION, '');
+  if (value.length === 0) return null;
+  const folder = value.endsWith('/');
+  const normalized = path.posix.normalize(value);
+  if (normalized === '.' || normalized === './' || normalized === '..' || normalized.startsWith('../')) return null;
+  return folder && !normalized.endsWith('/') ? `${normalized}/` : normalized;
 }
 
 function isInstalled(referenced: string, copied: readonly string[]): boolean {
   if (referenced.endsWith('/')) return copied.some(file => file.startsWith(referenced));
-  return copied.includes(referenced) || copied.some(file => file.startsWith(`${referenced}/`));
+  if (copied.includes(referenced) || copied.some(file => file.startsWith(`${referenced}/`))) return true;
+  // A path with a space is cut at the space: where it ends cannot be told, so it is not reported.
+  return copied.some(file => file.startsWith(`${referenced} `));
 }
 
 /** Step 3: literal paths into the extension's own folder that the copy does not hold (DEC-026). */
@@ -131,9 +161,8 @@ function referencedPaths(text: string, name: string): string[] {
   for (const match of text.matchAll(pathPattern(name))) {
     const next = text.charAt((match.index ?? 0) + match[0].length);
     if ((EXTENSION_PATH_TEMPLATE_CHARS as readonly string[]).includes(next)) continue;
-    const referenced = match[1].replace(TRAILING_PUNCTUATION, '');
-    if (referenced.length === 0) continue;
-    found.push(referenced);
+    const referenced = normalizeReferenced(match[1]);
+    if (referenced !== null) found.push(referenced);
   }
   return found;
 }

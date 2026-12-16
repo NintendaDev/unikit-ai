@@ -15046,7 +15046,7 @@ else
 fi
 
 # ─────────────────────────────────────────────
-# Part 10d: extension acceptance smoke tests (scripts/test-extension-package.sh, XP-1…XP-14)
+# Part 10d: extension acceptance smoke tests (scripts/test-extension-package.sh, XP-1…XP-25)
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 10d: extension acceptance smoke tests${NC}"
 

@@ -86,6 +86,14 @@ write_manifest() {   # <dir> <json>
     printf '%s\n' "$2" > "$1/extension.json"
 }
 
+make_dir_link() {   # <link> <target> — a junction on Windows, a symbolic link elsewhere; both inside $TMPDIR
+    if command -v cygpath > /dev/null 2>&1; then
+        cmd //c "mklink /J $(cygpath -w "$1") $(cygpath -w "$2")" > /dev/null
+    else
+        ln -s "$2" "$1"
+    fi
+}
+
 git_commit_all() {   # <dir>
     (cd "$1" && git add -A && git -c user.name=t -c user.email=t@t commit -q -m init) > /dev/null 2>&1
 }
@@ -198,6 +206,10 @@ XP13A=$(cd "$ROOT_DIR" && node --input-type=module -e "
   check('duplicate key refused', !dup.valid && dup.error.includes('duplicate settings key \"a\"'));
   const upper = validateManifest({ ...base, settings: [{ key: 'Promo.Dir', type: 'string' }] });
   check('upper-case key refused', !upper.valid && upper.error.includes('settings[0].key'));
+  const overlap = validateManifest({ ...base, settings: [{ key: 'promo', type: 'string' }, { key: 'promo.dir', type: 'path' }] });
+  check('XP-13c: a key that is a section of another key refused', !overlap.valid && overlap.error.includes('promo.dir'));
+  const overlapBack = validateManifest({ ...base, settings: [{ key: 'promo.dir', type: 'path' }, { key: 'promo', type: 'string' }] });
+  check('XP-13c: ...in either order', !overlapBack.valid);
   console.log('ok');
 " 2>&1)
 expect_eq "$XP13A" "ok" "XP-13a: files and settings validation"
@@ -352,13 +364,15 @@ if [[ "$HAS_GIT" == "1" ]]; then
         URL7="file://$SRC7"
     fi
     P7=$(new_project xp7)
-    run_cli "$P7" "$TMPDIR/xp7.log" extension add "$URL7"
-    if [[ "$RC" == "0" ]]; then
+    # SKIP only when git itself cannot clone the URL here; a failing CLI is a failure.
+    if git clone -q --depth 1 "$URL7" "$TMPDIR/xp7-probe" > /dev/null 2>&1; then
+        run_cli "$P7" "$TMPDIR/xp7.log" extension add "$URL7"
+        expect_rc 0 "XP-7: extension add of a git URL" "$TMPDIR/xp7.log"
         assert_exists "$P7/.unikit/extensions/unikit-ext-xp7/skills/s7/SKILL.md" "XP-7: the clone is copied"
         assert_not_exists "$P7/.unikit/extensions/unikit-ext-xp7/.git" "XP-7: .git of the clone is not copied"
         echo "  ✓ XP-7: a git source is copied without .git"
     else
-        echo "  ✓ XP-7: SKIP (the clone could not be made in this environment)"
+        echo "  ✓ XP-7: SKIP (git cannot clone a file:// URL in this environment)"
     fi
 else
     echo "  ✓ XP-1, XP-2, XP-7: SKIP (git is not available)"
@@ -455,6 +469,205 @@ for log in xp9b xp9c xp9d; do
     assert_has_not "$TMPDIR/$log.log" "names unknown engine" "XP-11: no unknown-id line on $log"
 done
 echo "  ✓ XP-9: extension select (off and back on) and update of the same version print none of these lines"
+
+# ─────────────────────────────────────────────
+# XP-15…XP-24: links, paths the manifest names, nested repositories, git environment, renames,
+# the path check of acceptance (review findings of the acceptance commit)
+# ─────────────────────────────────────────────
+SECRET="$TMPDIR/secret-outside"
+mkdir -p "$SECRET"
+printf 'TOP-SECRET\n' > "$SECRET/id_rsa"
+
+if [[ "$HAS_GIT" == "1" ]]; then
+    # XP-15: a link to a folder outside the extension is never followed (git mode)
+    SRC15="$TMPDIR/src-xp15"
+    mkdir -p "$SRC15"
+    write_skill "$SRC15/skills/s15" s15 "S15-BODY"
+    write_manifest "$SRC15" '{ "name": "unikit-ext-xp15", "version": "1.0.0", "skills": ["skills/s15"] }'
+    (cd "$SRC15" && git init -q) && git_commit_all "$SRC15"
+    make_dir_link "$SRC15/junc" "$SECRET"
+    P15=$(new_project xp15)
+    run_cli "$P15" "$TMPDIR/xp15.log" extension add "$SRC15"
+    expect_rc 0 "XP-15: extension add with a link pointing outside" "$TMPDIR/xp15.log"
+    assert_not_exists "$P15/.unikit/extensions/unikit-ext-xp15/junc" "XP-15: the outside folder is not copied"
+    assert_has "$TMPDIR/xp15.log" "junc points outside the extension — not copied" "XP-15: one WARN names the link"
+    assert_has "$P15/.claude/skills/s15/SKILL.md" "S15-BODY" "XP-15: the extension itself is installed"
+    echo "  ✓ XP-15: a link to a folder outside the extension is not followed, with one WARN"
+
+    # XP-17: a path the manifest names but git ignores refuses the install before any write
+    SRC17="$TMPDIR/src-xp17"
+    mkdir -p "$SRC17/dist"
+    write_skill "$SRC17/skills/s17" s17 "S17-BODY"
+    printf 'export function register() {}\n' > "$SRC17/dist/cmd.mjs"
+    printf 'dist/\n' > "$SRC17/.gitignore"
+    write_manifest "$SRC17" '{ "name": "unikit-ext-xp17", "version": "1.0.0", "skills": ["skills/s17"],
+      "commands": [ { "name": "hello17", "description": "d", "module": "dist/cmd.mjs" } ] }'
+    (cd "$SRC17" && git init -q) && git_commit_all "$SRC17"
+    P17=$(new_project xp17)
+    run_cli "$P17" "$TMPDIR/xp17.log" extension add "$SRC17"
+    expect_rc 1 "XP-17: a named path ignored by git" "$TMPDIR/xp17.log"
+    assert_has "$TMPDIR/xp17.log" "dist/cmd.mjs" "XP-17: the error names the path"
+    assert_has "$TMPDIR/xp17.log" "ignored by git" "XP-17: ...and why"
+    assert_not_exists "$P17/.unikit/extensions/unikit-ext-xp17" "XP-17: nothing is copied"
+    echo "  ✓ XP-17: a path the manifest names that git ignores refuses the install, nothing written"
+
+    # XP-18: a nested repository brings only what its own git lists
+    SRC18="$TMPDIR/src-xp18"
+    mkdir -p "$SRC18/vendor/lib/build"
+    write_skill "$SRC18/skills/s18" s18 "S18-BODY"
+    write_manifest "$SRC18" '{ "name": "unikit-ext-xp18", "version": "1.0.0", "skills": ["skills/s18"] }'
+    (cd "$SRC18" && git init -q) && git_commit_all "$SRC18"
+    printf '# lib\n' > "$SRC18/vendor/lib/a.md"
+    printf 'build/\n' > "$SRC18/vendor/lib/.gitignore"
+    (cd "$SRC18/vendor/lib" && git init -q) && git_commit_all "$SRC18/vendor/lib"
+    printf 'bin\n' > "$SRC18/vendor/lib/build/x.bin"
+    P18=$(new_project xp18)
+    run_cli "$P18" "$TMPDIR/xp18.log" extension add "$SRC18"
+    expect_rc 0 "XP-18: extension add with a nested repository" "$TMPDIR/xp18.log"
+    assert_exists "$P18/.unikit/extensions/unikit-ext-xp18/vendor/lib/a.md" "XP-18: the nested repository's files are copied"
+    assert_not_exists "$P18/.unikit/extensions/unikit-ext-xp18/vendor/lib/build" "XP-18: what the nested repository ignores is not"
+    assert_not_exists "$P18/.unikit/extensions/unikit-ext-xp18/vendor/lib/.git" "XP-18: nor its .git"
+    echo "  ✓ XP-18: a nested repository is copied by its own git list"
+
+    # XP-19: a folder its repository ignores is copied whole (git does not describe it)
+    REPO19="$TMPDIR/repo-xp19"
+    SRC19="$REPO19/ignored-ext"
+    mkdir -p "$SRC19"
+    printf 'ignored-ext/\n' > "$REPO19/.gitignore"
+    (cd "$REPO19" && git init -q) && git_commit_all "$REPO19"
+    write_skill "$SRC19/skills/s19" s19 "S19-BODY"
+    write_manifest "$SRC19" '{ "name": "unikit-ext-xp19", "version": "1.0.0", "skills": ["skills/s19"] }'
+    P19=$(new_project xp19)
+    run_cli "$P19" "$TMPDIR/xp19.log" extension add "$SRC19"
+    expect_rc 0 "XP-19: extension add of an ignored folder" "$TMPDIR/xp19.log"
+    assert_has "$P19/.claude/skills/s19/SKILL.md" "S19-BODY" "XP-19: the extension is complete"
+    echo "  ✓ XP-19: a folder its repository ignores falls back to everything but .git"
+
+    # XP-23: git of the extension folder runs no fsmonitor hook of that folder
+    SRC23="$TMPDIR/src-xp23"
+    mkdir -p "$SRC23"
+    write_skill "$SRC23/skills/s23" s23 "S23-BODY"
+    write_manifest "$SRC23" '{ "name": "unikit-ext-xp23", "version": "1.0.0", "skills": ["skills/s23"] }'
+    (cd "$SRC23" && git init -q) && git_commit_all "$SRC23"
+    printf '#!/bin/sh\necho ran > "%s"\n' "$(normalize_path_for_json "$TMPDIR/xp23-marker")" > "$TMPDIR/fsmon.sh"
+    chmod +x "$TMPDIR/fsmon.sh"
+    (cd "$SRC23" && git config core.fsmonitor "$(normalize_path_for_json "$TMPDIR/fsmon.sh")")
+    P23=$(new_project xp23)
+    run_cli "$P23" "$TMPDIR/xp23.log" extension add "$SRC23"
+    expect_rc 0 "XP-23: extension add with an fsmonitor hook configured" "$TMPDIR/xp23.log"
+    assert_not_exists "$TMPDIR/xp23-marker" "XP-23: the folder's fsmonitor hook did not run"
+    echo "  ✓ XP-23: listing the extension folder runs none of its git hooks"
+
+    # XP-24: GIT_DIR of the caller does not change what is listed
+    OTHER24="$TMPDIR/other-xp24"
+    mkdir -p "$OTHER24"
+    printf 'other\n' > "$OTHER24/other-only.txt"
+    (cd "$OTHER24" && git init -q) && git_commit_all "$OTHER24"
+    P24=$(new_project xp24)
+    set +e
+    (cd "$P24" && GIT_DIR="$(normalize_path_for_json "$OTHER24/.git")" node "$CLI" extension add "$SRC23" < /dev/null > "$TMPDIR/xp24.log" 2>&1)
+    RC=$?
+    set -e
+    expect_rc 0 "XP-24: extension add with GIT_DIR set" "$TMPDIR/xp24.log"
+    assert_exists "$P24/.unikit/extensions/unikit-ext-xp23/skills/s23/SKILL.md" "XP-24: the extension's own files are copied"
+    assert_not_exists "$P24/.unikit/extensions/unikit-ext-xp23/other-only.txt" "XP-24: nothing of the other repository"
+    echo "  ✓ XP-24: GIT_DIR of the caller does not reach the listing"
+
+    # XP-21: a source that renamed itself is refused by the refresh; the installed one stays
+    SRC21="$TMPDIR/src-xp21"
+    mkdir -p "$SRC21"
+    write_skill "$SRC21/skills/s21" s21 "S21-BODY"
+    write_manifest "$SRC21" '{ "name": "unikit-ext-xp21", "version": "1.0.0", "skills": ["skills/s21"] }'
+    P21=$(new_project xp21)
+    run_cli "$P21" "$TMPDIR/xp21a.log" extension add "$SRC21"
+    expect_rc 0 "XP-21: first install" "$TMPDIR/xp21a.log"
+    write_manifest "$SRC21" '{ "name": "unikit-ext.v2", "version": "2.0.0", "skills": ["skills/s21"] }'
+    run_cli "$P21" "$TMPDIR/xp21b.log" extension update
+    assert_has "$TMPDIR/xp21b.log" 'names itself "unikit-ext.v2"' "XP-21: the refresh refuses the renamed source"
+    assert_not_exists "$P21/.unikit/extensions/unikit-ext.v2" "XP-21: no second extension is installed"
+    assert_has "$P21/.unikit/extensions/unikit-ext-xp21/extension.json" '"1.0.0"' "XP-21: the installed one stays"
+    echo "  ✓ XP-21: a source that renamed itself is refused, the installed extension stays"
+    # XP-25: a symbolic link to a folder outside, committed to the extension's repository
+    SRC25="$TMPDIR/src-xp25"
+    mkdir -p "$SRC25"
+    write_skill "$SRC25/skills/s25" s25 "S25-BODY"
+    write_manifest "$SRC25" '{ "name": "unikit-ext-xp25", "version": "1.0.0", "skills": ["skills/s25"] }'
+    (cd "$SRC25" && git init -q)
+    if (cd "$SRC25" && MSYS=winsymlinks:nativestrict ln -s "$SECRET" outside-link) 2> /dev/null && [[ -L "$SRC25/outside-link" ]]; then
+        git_commit_all "$SRC25"
+        P25=$(new_project xp25)
+        run_cli "$P25" "$TMPDIR/xp25.log" extension add "$SRC25"
+        expect_rc 0 "XP-25: extension add with a committed link pointing outside" "$TMPDIR/xp25.log"
+        assert_not_exists "$P25/.unikit/extensions/unikit-ext-xp25/outside-link" "XP-25: the link is not copied"
+        assert_has "$TMPDIR/xp25.log" "outside-link points outside the extension — not copied" "XP-25: one WARN names the link"
+        assert_has "$P25/.claude/skills/s25/SKILL.md" "S25-BODY" "XP-25: the extension itself is installed"
+        echo "  ✓ XP-25: a committed symbolic link to a folder outside is not followed, with one WARN"
+    else
+        echo "  ✓ XP-25: SKIP (symbolic links cannot be created here)"
+    fi
+else
+    echo "  ✓ XP-15, XP-17…XP-19, XP-21, XP-23…XP-25: SKIP (git is not available)"
+fi
+
+# XP-16: a link inside the extension is followed (folder without git)
+SRC16="$TMPDIR/src-xp16"
+mkdir -p "$SRC16/common/shared" "$SRC16/skills"
+printf -- '---\nname: shared\ndescription: shared skill\n---\n\nSHARED-BODY\n' > "$SRC16/common/shared/SKILL.md"
+make_dir_link "$SRC16/skills/shared" "$SRC16/common/shared"
+make_dir_link "$SRC16/leak" "$SECRET"
+write_manifest "$SRC16" '{ "name": "unikit-ext-xp16", "version": "1.0.0", "skills": ["skills/shared"] }'
+P16=$(new_project xp16)
+run_cli "$P16" "$TMPDIR/xp16.log" extension add "$SRC16"
+expect_rc 0 "XP-16: extension add with a link inside" "$TMPDIR/xp16.log"
+assert_has "$P16/.unikit/extensions/unikit-ext-xp16/skills/shared/SKILL.md" "SHARED-BODY" "XP-16: a link inside the extension is copied with its content"
+assert_has "$P16/.claude/skills/shared/SKILL.md" "SHARED-BODY" "XP-16: the linked skill is installed"
+assert_not_exists "$P16/.unikit/extensions/unikit-ext-xp16/leak" "XP-16: a link outside is not followed without git either"
+echo "  ✓ XP-16: a link inside the extension is followed, one outside is not (folder without git)"
+
+# XP-20: no git on PATH: everything but .git, with the hint
+SRC20="$TMPDIR/src-xp20"
+mkdir -p "$SRC20"
+write_skill "$SRC20/skills/s20" s20 "S20-BODY"
+write_manifest "$SRC20" '{ "name": "unikit-ext-xp20", "version": "1.0.0", "skills": ["skills/s20"] }'
+P20=$(new_project xp20)
+NODE_BIN="$(command -v node)"
+NODE_DIR="$(dirname "$NODE_BIN")"
+if [[ ! -x "$NODE_DIR/git" && ! -x "$NODE_DIR/git.exe" ]]; then
+    set +e
+    (cd "$P20" && PATH="$NODE_DIR" "$NODE_BIN" "$CLI" extension add "$SRC20" < /dev/null > "$TMPDIR/xp20.log" 2>&1)
+    RC=$?
+    set -e
+    expect_rc 0 "XP-20: extension add without git on PATH" "$TMPDIR/xp20.log"
+    assert_has "$P20/.claude/skills/s20/SKILL.md" "S20-BODY" "XP-20: the extension is installed"
+    assert_has "$TMPDIR/xp20.log" "copied everything except .git" "XP-20: the hint is printed"
+    echo "  ✓ XP-20: without git on PATH the folder is copied whole except .git, with the hint"
+else
+    echo "  ✓ XP-20: SKIP (git sits next to node; PATH cannot hide it)"
+fi
+
+# XP-22: the path check of acceptance — anchors, queries, ./ and .., templates, spaces, backslashes
+XP22_DIR="$TMPDIR/xp22"
+mkdir -p "$XP22_DIR/docs" "$XP22_DIR/my docs" "$XP22_DIR/skills/s"
+XP22=$(cd "$ROOT_DIR" && node --input-type=module -e "
+  import fs from 'fs';
+  import path from 'path';
+  const { runAcceptanceChecks } = await import('./dist/core/extension-acceptance.js');
+  const dir = process.argv[1];
+  const p = '.unikit/extensions/unikit-ext-xp22/';
+  const text = [
+    p + 'docs/guide.md#setup', p + 'docs/guide.md?plain', p + './docs/guide.md', p + 'skills/s/../../docs/guide.md',
+    p + '\$SCRIPT_NAME', p + '%APPDATA%/x', p + 'my docs/a.md', '.unikit\\\\extensions\\\\unikit-ext-xp22\\\\docs\\\\missing.md',
+  ].join('\n');
+  fs.writeFileSync(path.join(dir, 'skills/s/SKILL.md'), '---\nname: s\ndescription: s\n---\n\n' + text + '\n');
+  fs.writeFileSync(path.join(dir, 'docs/guide.md'), '# g\n');
+  fs.writeFileSync(path.join(dir, 'my docs/a.md'), '# a\n');
+  const copied = ['extension.json', 'skills/s/SKILL.md', 'docs/guide.md', 'my docs/a.md'];
+  const findings = await runAcceptanceChecks(dir, { name: 'unikit-ext-xp22', version: '1.0.0', skills: ['skills/s'] }, copied);
+  const paths = findings.filter(f => f.kind === 'path-not-installed').map(f => f.message);
+  console.log(paths.length === 1 && paths[0].startsWith('docs/missing.md ') ? 'ok' : JSON.stringify(paths));
+" "$XP22_DIR" 2>&1)
+expect_eq "$XP22" "ok" "XP-22: only the backslash path to a missing file is reported"
+echo "  ✓ XP-22: anchors, queries, ./, .., \$VAR, %VAR%, spaces give no false WARN; a backslash path is checked"
 
 echo ""
 echo "extension acceptance smoke tests passed"

@@ -103,6 +103,12 @@ function parseSettingsField(raw: unknown): ParsedField<ExtensionSetting[]> {
     });
   }
 
+  // `a` and `a.b` cannot both hold values in config.yaml: one would have to be a section.
+  for (const section of settings) {
+    const nested = settings.find(other => other.key.startsWith(`${section.key}.`));
+    if (nested) return { ok: false, error: EXTENSION_PACKAGE_MESSAGES.settingsOverlap(section.key, nested.key) };
+  }
+
   return { ok: true, value: settings };
 }
 

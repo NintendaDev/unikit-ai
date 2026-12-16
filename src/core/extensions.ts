@@ -16,6 +16,7 @@ import {
 import { parseManifestFields, type ExtensionSetting } from './extension-manifest-fields.js';
 import { collectExtensionPackage, copyExtensionPackage, type ExtensionPackage } from './extension-package.js';
 import { validateExtensionName } from './extension-name.js';
+import { EXTENSION_MANIFEST_FILE } from './constants-extension-package.js';
 
 export type { ExtensionInjection, PositionInjection, PointInjection } from './extension-injections-schema.js';
 export type { ExtensionSetting, ExtensionSettingType } from './extension-manifest-fields.js';
@@ -23,7 +24,7 @@ export { validateExtensionName, validateNewExtensionName } from './extension-nam
 
 // --- Constants ---
 
-const MANIFEST_FILENAME = 'extension.json';
+const MANIFEST_FILENAME = EXTENSION_MANIFEST_FILE;
 const EXTENSIONS_DIR = '.unikit/extensions';
 
 // --- Types ---
