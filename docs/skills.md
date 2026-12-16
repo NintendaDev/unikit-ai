@@ -31,7 +31,7 @@ Scans your game project and sets up AI context:
 ```
 /unikit
 ```
-- Scans the real tech stack from **engine-specific** sources - the scan list is not hardcoded, it comes from the installed `references/ENGINE_RULES.md` (package manifest, plugin directories, third-party asset folders, project settings). Your own project code is deliberately excluded: on Unity, `Assets/Modules/*/` is *not* treated as a framework
+- Scans the real tech stack from **engine-specific** sources - the scan list is not hardcoded, it comes from the installed `references/ENGINE_RULES.md` (package manifest, plugin directories, third-party asset folders, project settings). That file is one of the skill's [engine files](extensions.md#engine-files): any skill - a base skill, a skill of an extension or a replacement - can carry them, and the project receives those of its engine. Your own project code is deliberately excluded: on Unity, `Assets/Modules/*/` is *not* treated as a framework
 - Bootstraps `.unikit/config.yaml` - the user-editable source of truth for language, git, and workflow
 - **Also actualizes an existing config.** On a project that is already set up, ask to "update the config", "add missing settings" or "fix my config" and Step 0 dispatches to a config actualization mode instead of bootstrapping: it compares the file against the current template, appends template literals silently, asks about placeholders and out-of-domain values, reports keys it does not recognise without deleting them, and never touches `language.rules` / `language.technical_terms`. Steps 1-11 do not run - see [Configuration](configuration.md#how-new-keys-reach-an-existing-project)
 - **Offers a menu on a project that is already set up.** When `.unikit/config.yaml` exists and your request does not ask for the config update, Step 0 opens a returning-project menu instead of repeating the setup: it prints what the project looks like and offers the actions that fit - update the config, check the bridges' environment, create rules for new frameworks, refresh the description - and runs only the one you pick. The full bootstrap is the last of them. See [Configuration](configuration.md#how-new-keys-reach-an-existing-project)
@@ -584,7 +584,7 @@ unikit-ai genres install <id|alias…>  # selectively install profile(s)
 ```
 - Analyzes codebase and creates README + `docs/` directory with topic pages
 - Auto-detects the project's tech stack for the configured engine (DI, async, event systems, UI frameworks)
-- Reads language setting from `.unikit/config.yaml` (`language.ui` / `language.artifacts`) - documentation generated in the configured language
+- Reads `language.ui` / `language.artifacts` through `unikit-ai config get` (the project value wins over `~/.unikit/config.yaml`) - documentation generated in the configured language
 - Supports `docs-config.json` for path and document customization
 - Generates HTML documentation site with `--web` flag
 

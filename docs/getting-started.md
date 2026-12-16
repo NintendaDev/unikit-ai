@@ -98,11 +98,27 @@ unikit-ai update --install-new # Also install skills newly added to the package 
 unikit-ai update --force       # Clean reinstall of skills and force-refresh every installed rule
 ```
 
-`update` uses SHA-256 hashes on every skill directory + engine template to detect drift, and reconciles `.unikit/memory/` against the configured registry (pulling newer versions of rules already marked `source: registry` and regenerating `RULES_INDEX.md`). It never contacts `registry.npmjs.org`.
+`update` uses SHA-256 hashes on every skill directory (engine files included) to detect drift, and reconciles `.unikit/memory/` against the configured registry (pulling newer versions of rules already marked `source: registry` and regenerating `RULES_INDEX.md`). It never contacts `registry.npmjs.org`.
 
 When a package upgrade adds new skills, an interactive `update` (on a TTY, no flag) lists them as a checkbox prompt with every entry **pre-checked** — new skills are opt-out, so pressing Enter installs all of them and you uncheck the ones you want to skip. `--install-new` installs them all non-interactively, `--skip-new` always skips, and a non-TTY `update` skips them silently (CI-safe). Installing the first skill of a module (for example a `unikit-gd-*` game-design skill) also bootstraps that module's rules, so opting into a new module's skills delivers its rules too.
 
 `self-update` is a separate command dedicated to upgrading the `unikit-ai` binary itself. It detects the active package manager (`npm`/`pnpm`/`yarn`/`bun`/`mise`/`volta`) from the binary path and runs the matching global install. Interactive by design - in non-TTY environments it prints a "skipping" notice and exits 0. No flags. Run it before `unikit-ai update` whenever you want to pick up a newer package.
+
+### Engine and settings
+
+```bash
+unikit-ai engine set <id>            # Switch the engine (asks for bridges)
+unikit-ai engine set <id> --bridges a,b|none
+unikit-ai config get <key> --json    # One setting and its source
+unikit-ai config get <key> --project # Read one file only (or --global)
+unikit-ai config set --project <key> <value>
+unikit-ai config set --global <key> <value>
+unikit-ai config unset --global <key>
+unikit-ai config list                # Each key: project, global, effective
+unikit-ai config edit                # The same as a table in the terminal
+```
+
+`engine set` selects the bridges of the new engine, fetches the `code` rules for it and runs a normal `update` - see [Switching the engine](configuration.md#switching-the-engine). The `config` commands read and write `.unikit/config.yaml` and the global `~/.unikit/config.yaml`; a project value wins - see [Global settings](configuration.md#global-settings--unikitconfigyaml).
 
 ### Rules management
 

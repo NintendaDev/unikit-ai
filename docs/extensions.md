@@ -101,16 +101,51 @@ unikit-ai extension remove unikit-ext-example
 ### What Happens on Install
 
 1. Extension source is resolved (local path, or a shallow `git clone` for both git and GitHub sources)
-2. Manifest (`extension.json`) is validated
+2. Manifest (`extension.json`) is validated; the name of a new extension may not contain a dot (see [Name Validation](#name-validation))
 3. The selection is made: the menu in a terminal, otherwise the flags and rules from [Choosing What to Install](#choosing-what-to-install). A wrong name or a closed menu stops here, before anything is written, and the temporary clone is removed
 4. Command module files are verified to exist (if `commands` is defined)
-5. Extension files are copied to `.unikit/extensions/<name>/` (the whole extension, including the items you left out - `extension select` needs them)
-6. The selected skills are installed into all configured agents (applying agent-specific transformers)
-7. The selected subagents are installed into agents that support them
-8. Injections are applied: position-based text is added to the target file; extension-point text is rendered for each agent and inserted under the point's anchor, and the entry's reference files are copied into the target skill. The command then prints `Injections: N of M applied` and the reason for every skipped entry
-9. The selected MCP servers are merged into each agent's settings file
-10. Extension is recorded in `.unikit.json` under `extensions` (with your `selection`) - **last**, only once every asset above is on disk, so an interrupted install never leaves a recorded extension whose files never arrived
-11. Command modules are available on next CLI invocation
+5. The files the extension needs are copied to `.unikit/extensions/<name>/` - every item of the manifest, including the ones you left out (`extension select` needs them), but no `.git` and nothing the source's own rule leaves out: see [What Is Copied](#what-is-copied)
+6. The [acceptance checks](#acceptance-checks) run over the fresh copy: each finding is one `WARN` line, and the install goes on
+7. The selected skills are installed into all configured agents (applying agent-specific transformers), each into a clean folder with the files of the project's engine (see [Engine files](#engine-files))
+8. The selected subagents are installed into agents that support them
+9. Injections are applied: position-based text is added to the target file; extension-point text is rendered for each agent and inserted under the point's anchor, and the entry's reference files are copied into the target skill. The command then prints `Injections: N of M applied` and the reason for every skipped entry
+10. The selected MCP servers are merged into each agent's settings file
+11. Extension is recorded in `.unikit.json` under `extensions` (with your `selection`) - **last**, only once every asset above is on disk, so an interrupted install never leaves a recorded extension whose files never arrived
+12. Command modules are available on next CLI invocation
+
+#### What Is Copied
+
+`.unikit/extensions/<name>/` holds what the extension needs at run time, not the whole folder it was installed from. The rule of the source decides the base list, and the manifest field [`files`](#manifest-fields), when present, narrows it:
+
+| Source | Without `files` | With `files` |
+|--------|-----------------|--------------|
+| Git URL or GitHub (a shallow clone) | every file of the clone except `.git` | `extension.json`, every path the manifest names and the `files` paths, taken from that list |
+| Local folder inside a git repository | the files git lists: tracked files plus new files `.gitignore` does not ignore, without `.git` | the same list, narrowed the same way |
+| Local folder without git, or no `git` on `PATH` | every file except `.git`, and a hint to list the needed files in `files` | every file except `.git`, narrowed the same way |
+
+- **What the manifest names** is copied whatever `files` says: every skill folder (switched off ones too), every `replaces` key, the subagent files, the `file` and `references` of every injection, the MCP templates and the command modules.
+- **The rule of the source applies even with `files`.** A local repository folder and its clone give the same copy, and a file git ignores never travels - not even inside a folder that `files` names.
+- **`.git` is never copied.** A nested repository or a submodule inside a local extension is listed by its own git, the same way.
+- **Links.** A link whose target stays inside the extension is followed and its content copied; a link that leads out of the extension is never followed and is named in one `WARN` line.
+- **The install is refused before anything is written** when a path the manifest names did not make it into the copy (ignored by git, a link out of the extension, a different case on disk), or when a `files` entry matches no file.
+
+This is a change from earlier versions, which copied the whole folder. An extension that read a file outside `files`, or a file the folder's `.gitignore` ignores, now finds it missing - the same as it would after an install from the repository.
+
+#### Acceptance Checks
+
+The checks run each time the copy in `.unikit/extensions/<name>/` is written: on `extension add`, and on `extension update` or `update` when the extension has a new version or `--force` is given. An `update` that does not rewrite the copy and `extension select` check nothing and print nothing, so you see each finding once per version. Every finding is one `WARN` line; none of them stops the install.
+
+- **A path into the extension's own folder that was not copied.** In `.md` files and in scripts (`.py`, `.mjs`, `.js`, `.cjs`, `.ts`, `.sh`, `.ps1`) every literal `.unikit/extensions/<name>/<path>` and `{{unikit_project_dir}}/extensions/<name>/<path>` is compared with the copy. A path that is not there gives:
+
+  ```text
+  [WARN][extension] my-ext: shared/x.py is referenced but not
+  installed — add it to "files"
+  ```
+
+  A path written as a template (`<file>`, `*.py`, `{{…}}`) or holding a shell variable (`$NAME`, `%NAME%`) is not checked, and neither is a path a script builds in code.
+- **An `engines/` folder that is not an engine id** (a typo, or an engine this build does not know): the folder is skipped at install time and named here.
+- **`SKILL.md` inside `engines/<id>/`**: ignored, because one `SKILL.md` serves every engine.
+- **An engine block with an unknown engine id or a broken marker** (see [Engine blocks](#engine-blocks)).
 
 ### What Happens on Update
 
@@ -121,6 +156,8 @@ Running `unikit-ai update`:
 3. **Re-render injections** - one pass over every installed extension and every agent re-applies all injections and reference files after the base skills and MCP grants are refreshed
 
 The extension refresh runs **before** the base-skill update, so a skill an extension replaces is already in place when the base pass walks the skill list.
+
+Every `update` also reinstalls the skills, replacements and subagents of every installed extension that you left on, from `.unikit/extensions/<name>/`. Each skill goes into a clean folder: a file an older version had and the new one dropped disappears, and so does a file you put into the folder of an extension skill or of a replacement by hand - keep your own files elsewhere. If an extension's manifest is missing or unreadable, this pass prints one `WARN` for it and goes on.
 
 The injection pass does not depend on the order the extensions were installed in or on earlier runs: it renders everything from the installed extensions each time. `update` does not treat injected text as a local edit of the skill, so adding, updating or removing an extension is never followed by a `Local modifications detected` warning.
 
@@ -238,6 +275,19 @@ unikit-ext-example/
       "key": "my-server",
       "template": "./mcp/my-server.json"
     }
+  ],
+  "files": ["shared/", "README.md"],
+  "settings": [
+    {
+      "key": "capture.models_dir",
+      "type": "path",
+      "description": "Folder with the capture models"
+    },
+    {
+      "key": "capture.quality",
+      "type": "enum",
+      "values": ["draft", "final"]
+    }
   ]
 }
 ```
@@ -248,7 +298,7 @@ Only `name` and `version` are required. All other fields are optional.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `name` | `string` | Yes | Unique extension name. Must match `^[a-zA-Z0-9_@][\w.@/-]*$` - see [Name Validation](#name-validation) |
+| `name` | `string` | Yes | Unique extension name. A new extension must match `^[a-zA-Z0-9_@][\w@/-]*$` (no dot) - see [Name Validation](#name-validation) |
 | `version` | `string` | Yes | SemVer version (e.g., `1.0.0`) |
 | `description` | `string` | No | Human-readable description |
 | `commands` | `ExtensionCommand[]` | No | CLI commands registered at startup (see [Commands](#commands)) |
@@ -257,13 +307,19 @@ Only `name` and `version` are required. All other fields are optional.
 | `replaces` | `Record<string, string>` | No | Maps extension skill paths to base skill names they replace. A base skill name is one folder name: not empty, `.` or `..`, no `/` or `\` |
 | `injections` | `ExtensionInjection[]` | No | Content to inject into existing skill/subagent files, by position or at a named extension point (see [Injections](#injections)) |
 | `mcpServers` | `ExtensionMcpServer[]` | No | MCP server configurations to merge into agent settings |
+| `files` | `string[]` | No | Paths of files and folders, relative to the extension root, that the extension needs at run time beyond what the manifest names (a trailing `/` names a folder). Each must stay inside the extension and may not name `.git`; only plain paths, no patterns. With the field, `.unikit/extensions/<name>/` receives only `extension.json`, everything the manifest names and these paths - see [What Is Copied](#what-is-copied). A `README.md` or a license file is copied only when listed |
+| `settings` | `ExtensionSetting[]` | No | Keys the extension reads from the settings files, under `extensions.<name>.` - see [Extension Settings](#extension-settings). Each entry: `key` (dotted, lower-case `a-z`, `0-9`, `_`, `-`), `type` (`string`, `path`, `bool`, `number` or `enum`), `values` (only for `enum`, a non-empty list of unique strings) and an optional `description` |
+
+The field names `files` and `settings` are public API of extensions, like the [template variables](#template-variables): a field is renamed or removed only after a release that warns about it.
 
 ### Name Validation
 
-Extension names must match the pattern: `^[a-zA-Z0-9_@][\w.@/-]*$` - start with an alphanumeric, `_` or `@`, then word characters, dots, `@`, `/` or `-`. The name must also not contain `..` anywhere (so `a..b` is rejected) and must not be an absolute path.
+The name of a new extension must match the pattern `^[a-zA-Z0-9_@][\w@/-]*$` - start with an alphanumeric, `_` or `@`, then word characters, `@`, `/` or `-`. The name must also not contain `..` anywhere (so `a..b` is rejected) and must not be an absolute path.
+
+**No dot.** The settings of an extension live under `extensions.<name>.<key>`, and a dot in the name would make that path ambiguous, so `extension add` refuses a name with a dot. An extension already installed under such a name keeps working: rewriting its copy (`extension update`, `update` with a new version or `--force`) prints one `WARN` asking you to rename it, and `unikit-ai config get`, `set` and `unset` refuse the keys of its section with the same hint; `config list` and `config edit` show them as usual.
 
 Valid: `unikit-ext-hello`, `my-extension`, `@scope/my-ext`, `unikit-ext-v2`, `Custom_Ext`
-Invalid: `-leading-hyphen`, `.dotfile`, `../traversal`, `name with spaces`
+Invalid: `-leading-hyphen`, `.dotfile`, `../traversal`, `name with spaces`, `my.ext`
 
 The `unikit-ext-` prefix used throughout this page is a **naming convention**, not a requirement - it keeps third-party extensions visually distinct from bundled UniKit content. The validator does not enforce it, and lowercase is not enforced either.
 
@@ -290,6 +346,58 @@ skills/my-custom-skill/
 
 On `unikit-ai extension add`, skills are installed into each configured agent's skills directory using the same agent transformer logic as built-in skills. The original extension copy remains in `.unikit/extensions/<name>/`.
 
+#### Engine files
+
+A skill - a base skill, a skill of an extension or a replacement - can carry the parts that depend on the engine in a folder `engines/<engine id>/` at the root of its source. A path inside that folder lays over the root of the installed skill, and the main text names the file by that constant path:
+
+```
+skills/promo-capture/
+├── SKILL.md                 # "read references/capture.md"
+├── references/
+│   └── checklist.md         # neutral: installed for every engine
+└── engines/
+    ├── unity/
+    │   ├── references/capture.md
+    │   └── scripts/Capture.cs
+    └── godot/
+        └── references/capture.md
+```
+
+On a Unity project the installed skill holds `SKILL.md`, `references/checklist.md`, `references/capture.md` (the Unity text) and `scripts/Capture.cs`; the `engines/` folder itself is never installed. Any file type works (`.md`, `.cs`, `.gd`, `.cpp`, assets, subfolders).
+
+- **Which file is installed.** For every path P the first that exists wins: `engines/<engine>/P`, then `engines/<parent>/P`, then the neutral `P`, else no file. The one parent today is `godot` for `godot-net`, and it applies path by path: a `godot-net` project gets the Godot file of every path that has no `godot-net` one.
+- **A missing file is reported.** When other engines have a path that the project's engine, its parent and the neutral part do not, the command prints one line per skill, and repeats it on every `update` until the file is added:
+
+  ```text
+  [WARN][engine-files] promo-capture: no references/capture.md for
+  unreal-engine-5
+  ```
+
+  A skill without `engines/` never prints this.
+- **`SKILL.md` stays one for all engines** - its frontmatter, grants and extension-point anchors are shared. A `SKILL.md` inside `engines/<id>/` is ignored, and so is a folder under `engines/` that is not an engine id; both are named by the [acceptance checks](#acceptance-checks).
+- **Text files are processed like the rest of the skill.** Every `.md` gets the template variables, the engine blocks below and the agent's invocation rewrite; any other file is copied as it is.
+- **Each install writes a clean folder,** so switching the engine (`unikit-ai engine set <id>`) leaves only the files of the new engine.
+
+#### Engine blocks
+
+A line or two that differs per engine can stay in the text instead of a file:
+
+```markdown
+<!-- unikit:engines unity,godot -->
+Capture with the editor's frame recorder.
+<!-- unikit:engines-end -->
+<!-- unikit:engines !unity -->
+Capture with the engine's movie writer.
+<!-- unikit:engines-end -->
+```
+
+- A block lists the engine ids it is kept for, separated by commas, or the ids it is dropped for, each with `!`; one block does not mix the two forms, and blocks do not nest in each other (an engine block may stand inside an agent block).
+- Ids match exactly - a block for `godot` is not kept on `godot-net`. An unknown id is not an error: the block is treated as one for another engine, and the acceptance checks name the id.
+- Each marker stands on a line of its own.
+- Blocks work in `SKILL.md`, in every `.md` file of a skill, in the text and reference files of injections and in subagent files.
+
+Keep blocks for short differences; anything longer belongs in a file under `engines/<id>/`.
+
 ### Skill Replacements
 
 Extensions can replace built-in skills with their own versions using the `replaces` field. This maps extension skill paths to the base skill names they replace:
@@ -312,9 +420,9 @@ The replacement skill is installed **under the base skill name**. For example, `
 2. The replacement is recorded in `.unikit.json`
 
 **On update** (`unikit-ai update`):
-1. The base-skill pass **skips** every skill an extension replaces, so the replacement survives the update untouched rather than being overwritten by the packaged original
-2. The extension's own `skills` and `subagents` you left on are reinstalled from `.unikit/extensions/`. A `replaces` entry is not itself reinstalled - it is protected by the skip above, which covers every skill a *selected* replacement owns
-3. If an extension's manifest is missing or unreadable, that extension is skipped silently in the reinstall and injection passes and the update continues; a source that cannot be resolved during the refresh pass produces a `Could not refresh extension` warning. The base skill is **not** restored - restoring an original is exclusively the job of `unikit-ai extension remove`
+1. The base-skill pass **skips** every skill an extension replaces, so the packaged original never overwrites a replacement
+2. Replacements are reinstalled from `.unikit/extensions/` on every `update`, like the extension's own skills; local edits inside an installed replacement do not survive it. A replacement also receives the [engine files](#engine-files) of the base skill it replaces (for example `references/ENGINE_RULES.md`) for every path it does not bring itself
+3. If an extension's manifest is missing or unreadable, the reinstall pass prints a `WARN` for that extension and goes on, and the injection pass skips it; a source that cannot be resolved during the refresh pass produces a `Could not refresh extension` warning. The base skill is **not** restored - restoring an original is exclusively the job of `unikit-ai extension remove`
 
 **On remove** (`extension remove`):
 1. The replacement skill is removed (by its base name)
@@ -854,6 +962,40 @@ Read the project rules from `{{skills_dir}}/unikit/SKILL.md`.
 
 In a skill's `references/` files `{{self_name}}` is the skill that owns the directory, not the name of the file. A skill that an extension adds is installed the same way, so the same form points at its own files, with the skill's own name as `{{self_name}}`.
 
+**The two UniKit folders.** `{{unikit_project_dir}}` is `.unikit`, the project folder, so `{{unikit_project_dir}}/extensions/<name>/shared/x.py` names a file of your installed extension. `{{unikit_global_dir}}` is the global folder, written literally as `~/.unikit`: it is not an absolute path, and a folder moved with `UNIKIT_GLOBAL_DIR` is not reflected in it. To read a setting, do not open either file - run `unikit-ai config get`, which knows both folders (see below). The names of both variables are public API, like the system-file names above.
+
+**Reading settings.** `{{config_read_contract}}` (`.unikit/system/config-read.md`) is the rule every base skill follows to read a setting: `unikit-ai config get <key> --json`, a section at a time, with a fallback to the project file and one `WARN [config]` line when the command cannot run. An extension skill that reads settings can point at the same file instead of restating it.
+
+---
+
+### Extension Settings
+
+An extension keeps its settings in the same two files as the framework, under `extensions.<name>.`: the project file `.unikit/config.yaml` and the global file `~/.unikit/config.yaml` (or the folder `UNIKIT_GLOBAL_DIR` names). A value in the project wins over the global one, so a machine-wide default - a folder of models on another disk, say - can be set once and overridden in one project.
+
+```yaml
+extensions:
+  my-ext:
+    capture:
+      models_dir: D:/models
+      quality: draft
+```
+
+Declare every key in the `settings` field of the manifest (see [Manifest Fields](#manifest-fields)). The declaration puts the key into `unikit-ai config list` and the `unikit-ai config edit` table, and `config set` checks a value against its type: `true`/`false` for `bool`, a number for `number`, one of the `values` for `enum`. The check applies where the extension is installed; a key of an extension that the project has not installed is written as a string.
+
+Read a value from a skill or a script with the command, not by opening a file:
+
+```bash
+unikit-ai config get extensions.my-ext.capture.models_dir --json
+```
+
+```json
+{"value":"D:/models","source":"global"}
+```
+
+`source` is `project`, `global`, `merged` (a section both files contribute to) or `unset`; an unset key prints `{"value":null,"source":"unset"}` and exit 0, and the default is yours to apply - the CLI knows none. `--project` or `--global` read that one file only.
+
+People set values with `unikit-ai config set --project|--global <key> <value>`, remove them with `config unset`, or edit them in the `config edit` table. See [Configuration](configuration.md) for the commands and their exit codes.
+
 ---
 
 ### Source Types
@@ -897,9 +1039,9 @@ unikit-ai extension add my-org/unikit-ext-tools#main
 your-project/
 ├── .unikit/
 │   └── extensions/
-│       └── unikit-ext-example/        # Installed extension
-│           ├── extension.json
-│           ├── skills/
+│       └── unikit-ext-example/        # Installed extension: no .git, only
+│           ├── extension.json         # the files of the copy rule
+│           ├── skills/                # (see "What Is Copied")
 │           ├── subagents/
 │           ├── injections/
 │           └── mcp/
@@ -959,8 +1101,10 @@ The backup and rollback apply to upgrades only and cover only `.unikit/extension
 
 ## Security Considerations
 
-- **Extension names are validated** - the name must start with an alphanumeric, `_` or `@` and contain only word characters, dots, `@`, `/` and `-`, and may not contain `..` at all, so a name can never begin with `.` or `-` and cannot express a `../` traversal segment
+- **Extension names are validated** - the name must start with an alphanumeric, `_` or `@` and contain only word characters, `@`, `/` and `-` (an extension installed before the no-dot rule may still have dots), and may not contain `..` at all, so a name can never begin with `.` or `-` and cannot express a `../` traversal segment
 - **Git clones use shallow depth** - `git clone --depth 1` for minimal download
+- **Only the extension's files are copied** - `.git` never, and from a local folder in a git repository nothing that `.gitignore` ignores; a link that leads out of the extension is never followed (see [What Is Copied](#what-is-copied))
+- **`files` paths are validated** - each must stay inside the extension and may not name `.git`; an entry that matches no file refuses the install
 - **Manifest validation** - all manifest fields are strictly validated before installation
 - **Replacement conflicts** - no two extensions can replace the same base skill
 - **Command modules execute code** - command modules are dynamically imported at CLI startup. Only install extensions you trust, just as you would with npm packages
