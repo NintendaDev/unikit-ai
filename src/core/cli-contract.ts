@@ -158,6 +158,7 @@ export const CONFIG_EXIT_CODES: ExitCodeEntry[] = [
   { code: 0, meaning: 'Success — including a read that finds the key `unset` and an `unset` with nothing to remove' },
   { code: 1, meaning: 'No `.unikit.json` in the current folder for `--project`, or no `.unikit/config.yaml` to write into (run /unikit first — the CLI never creates the project file)' },
   { code: 3, meaning: 'Invalid arguments: a malformed key, a value of the wrong type, both or neither of `--project` / `--global` on a write, a key no catalog declares, a key of the section of an installed extension whose name has a dot, or a section where a value is written' },
+  { code: 4, meaning: '`config edit` without a terminal — use `config set` / `config unset`' },
   { code: 5, meaning: 'The settings file to write is not valid YAML, is written in flow style where the edit lands, or the edit would change other settings — nothing is written' },
 ];
 
@@ -185,6 +186,12 @@ export const CONFIG_COMMANDS: CommandEntry[] = [
     description: 'Remove one key from the project file or the global file (exactly one flag); a section left empty goes too. The key is not checked against the catalog, so a misspelt key can be removed. A key that is not set is not an error.',
     flags: ['--project', '--global'],
     outputFormat: 'One line `Removed <key> from <file>` or `<key> is not set in <file>`.',
+  },
+  {
+    command: 'unikit-ai config edit [--project|--global]',
+    description: 'Edit settings in a table (one file per run); needs a terminal. In a project it asks once which file to edit (`--project` / `--global` skip the question; without `.unikit/config.yaml` it edits the global file); outside a project it edits the global file. The other file is shown read-only, and the value in effect is recomputed before saving. Arrows pick a row, Enter picks or types a value; a value can be removed from the edited file. All changes are written once, on save, by the same one-place edits as `config set`; exit without saving asks before discarding.',
+    flags: ['--project', '--global'],
+    outputFormat: 'Interactive. `Saved N change(s) to <file>` on save. Exit 4 without a terminal, 1 when `--project` has no project file, 5 when the file to edit is not valid YAML.',
   },
 ];
 

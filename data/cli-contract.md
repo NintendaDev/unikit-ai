@@ -134,6 +134,7 @@ Output: Human-readable: one summary line `Engine: <from> → <to>. Bridges: <ids
 | 0 | Success — including a read that finds the key `unset` and an `unset` with nothing to remove |
 | 1 | No `.unikit.json` in the current folder for `--project`, or no `.unikit/config.yaml` to write into (run /unikit first — the CLI never creates the project file) |
 | 3 | Invalid arguments: a malformed key, a value of the wrong type, both or neither of `--project` / `--global` on a write, a key no catalog declares, a key of the section of an installed extension whose name has a dot, or a section where a value is written |
+| 4 | `config edit` without a terminal — use `config set` / `config unset` |
 | 5 | The settings file to write is not valid YAML, is written in flow style where the edit lands, or the edit would change other settings — nothing is written |
 
 ### `unikit-ai config get <key> [--project|--global]`
@@ -159,6 +160,12 @@ Output: One line `Set <key> = <value> in <file>`.
 Remove one key from the project file or the global file (exactly one flag); a section left empty goes too. The key is not checked against the catalog, so a misspelt key can be removed. A key that is not set is not an error.
 Flags: `--project`, `--global`
 Output: One line `Removed <key> from <file>` or `<key> is not set in <file>`.
+
+### `unikit-ai config edit [--project|--global]`
+
+Edit settings in a table (one file per run); needs a terminal. In a project it asks once which file to edit (`--project` / `--global` skip the question; without `.unikit/config.yaml` it edits the global file); outside a project it edits the global file. The other file is shown read-only, and the value in effect is recomputed before saving. Arrows pick a row, Enter picks or types a value; a value can be removed from the edited file. All changes are written once, on save, by the same one-place edits as `config set`; exit without saving asks before discarding.
+Flags: `--project`, `--global`
+Output: Interactive. `Saved N change(s) to <file>` on save. Exit 4 without a terminal, 1 when `--project` has no project file, 5 when the file to edit is not valid YAML.
 
 ## General Commands
 

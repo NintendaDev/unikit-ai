@@ -1,5 +1,5 @@
 #!/bin/bash
-# Smoke tests: `unikit-ai config get | list | set | unset` (DEC-011…DEC-024) — GC-1…GC-14.
+# Smoke tests: `unikit-ai config get | list | set | unset` (DEC-011…DEC-024) — GC-1…GC-14, GC-16.
 #
 # Every case points UNIKIT_GLOBAL_DIR at a folder of its own under $TMPDIR, so the developer's
 # ~/.unikit never changes a result and no case sees another's global file. The project file is the
@@ -281,6 +281,15 @@ assert_exit 0 "GC-14: an extension key outside a project"
 cli "$OUTSIDE" "$G14" config get extensions.some-ext.models_dir --json
 expect_eq "$(cat "$OUT")" '{"value":"D:/models","source":"global"}' "GC-14: the value reads back"
 echo "  ✓ GC-14: outside a project an extension key is written to and read from the global file"
+
+# ─────────────────────────────────────────────
+# GC-16: config edit needs a terminal
+# ─────────────────────────────────────────────
+cli "$P1" "$G1" config edit
+assert_exit 4 "GC-16: config edit without a terminal"
+assert_has "$ERR" 'needs a terminal' "GC-16: the error points to config set / config unset"
+assert_has "$ERR" 'config set' "GC-16: ...by name"
+echo "  ✓ GC-16: config edit without a terminal exits 4 and points to config set / config unset"
 
 echo ""
 echo "config smoke tests passed"

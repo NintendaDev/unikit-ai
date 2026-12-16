@@ -13449,6 +13449,26 @@ else
 fi
 
 # ─────────────────────────────────────────────
+# Part 7f15: config-edit unit tests (scripts/test-config-edit.mjs)
+# The table of `config edit` through a scripted prompt: one file per run, the value in effect before
+# saving, quit with a question, a refused edit writes nothing (GC-15, GC-17…GC-20).
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f15: config-edit unit tests${NC}"
+
+set +e
+CONFIG_EDIT_OUTPUT=$(node "$ROOT_DIR/scripts/test-config-edit.mjs" 2>&1)
+CONFIG_EDIT_EXIT=$?
+set -e
+
+if [[ $CONFIG_EDIT_EXIT -eq 0 ]]; then
+    pass "Config-edit unit tests (GC-15, GC-17…GC-20)"
+    echo "$CONFIG_EDIT_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Config-edit unit tests (GC-15, GC-17…GC-20)"
+    echo "$CONFIG_EDIT_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
 # Part 7g: validate <!-- unikit:agents --> markers in skills/subagents
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 7g: agent-marker validation${NC}"
@@ -15043,7 +15063,7 @@ else
 fi
 
 # ─────────────────────────────────────────────
-# Part 10e: config smoke tests (scripts/test-config-cli.sh, GC-1…GC-14)
+# Part 10e: config smoke tests (scripts/test-config-cli.sh, GC-1…GC-14, GC-16)
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 10e: config smoke tests${NC}"
 

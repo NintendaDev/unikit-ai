@@ -23,10 +23,11 @@ import {
 import { engineSetCommand } from './commands/engine.js';
 import { configGetCommand, configSetCommand, configUnsetCommand } from './commands/config.js';
 import { configListCommand } from './commands/config-list.js';
+import { configEditCommand } from './commands/config-edit.js';
 import {
   CONFIG_GROUP_DESCRIPTION, CONFIG_GET_DESCRIPTION, CONFIG_LIST_DESCRIPTION, CONFIG_SET_DESCRIPTION,
   CONFIG_UNSET_DESCRIPTION, CONFIG_PROJECT_FLAG_DESCRIPTION, CONFIG_GLOBAL_FLAG_DESCRIPTION,
-  CONFIG_JSON_FLAG_DESCRIPTION,
+  CONFIG_JSON_FLAG_DESCRIPTION, CONFIG_EDIT_DESCRIPTION,
 } from '../core/constants-config.js';
 import {
   ENGINE_GROUP_DESCRIPTION, ENGINE_SET_BRIDGES_DESCRIPTION, ENGINE_SET_DESCRIPTION,
@@ -257,7 +258,7 @@ engine.command('set <id>')
 // --- Config commands ---
 //
 // The project file `.unikit/config.yaml` over the global file `~/.unikit/config.yaml` (DEC-011…DEC-024).
-// The flags live on the subcommands only (no parent/subcommand flag quirk). Exit codes: 0/1/3/5.
+// The flags live on the subcommands only (no parent/subcommand flag quirk). Exit codes: 0/1/3/4/5.
 
 const cfg = program.command('config').description(CONFIG_GROUP_DESCRIPTION);
 cfg.command('get <key>')
@@ -282,6 +283,11 @@ cfg.command('unset <key>')
   .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
   .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
   .action(configUnsetCommand);
+cfg.command('edit')
+  .description(CONFIG_EDIT_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .action(configEditCommand);
 
 async function loadExtensionCommands(): Promise<void> {
   try {

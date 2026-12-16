@@ -85,6 +85,7 @@
       "scripts/test-bridge-order.mjs",
       "scripts/test-bridge-rules.mjs",
       "scripts/test-bridges.mjs",
+      "scripts/test-config-edit.mjs",
       "scripts/test-config-layers.mjs",
       "scripts/test-config-tolerance.mjs",
       "scripts/test-engine-files.mjs",

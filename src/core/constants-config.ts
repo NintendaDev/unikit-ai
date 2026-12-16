@@ -94,3 +94,48 @@ export const CONFIG_MESSAGES = {
   written: (key: string, file: string) => `write ${key} → ${file}`,
   effective: (value: string, source: string) => `${value} (${source})`,
 } as const;
+
+// --- config edit (phase 6, DEC-015) ---
+
+export const CONFIG_EDIT_DESCRIPTION = 'Edit settings in a table (one file per run); needs a terminal';
+/** Rows shown at once by the table prompt. */
+export const CONFIG_EDIT_PAGE_SIZE = 20;
+/** Indent of a key inside the section of one extension. */
+export const CONFIG_EDIT_EXTENSION_INDENT = '  ';
+/** Mark of the edited column in the header. */
+export const CONFIG_EDIT_EDITED_MARK = ' ✎';
+/** Values of the choices that are not a key or a value. */
+export const CONFIG_EDIT_CHOICES = {
+  save: '__save__',
+  quit: '__quit__',
+  enter: '__enter__',
+  remove: '__remove__',
+  back: '__back__',
+} as const;
+
+/** Every text of `config edit`: strings and formatters. */
+export const CONFIG_EDIT_MESSAGES = {
+  needsTty: 'config edit needs a terminal — use `unikit-ai config set` / `config unset` instead',
+  whichFile: 'Which file do you want to edit?',
+  fileGlobal: (file: string) => `Global file (${file})`,
+  fileProject: 'Project file (.unikit/config.yaml)',
+  noProjectFile: 'This project has no .unikit/config.yaml yet (run /unikit) — editing the global file',
+  pickRow: 'Choose a setting',
+  pickValue: (key: string, type: string) => `${key} (${type})`,
+  enterValue: (key: string) => `New value of ${key}`,
+  save: '✔ Save and exit',
+  quit: '✖ Exit without saving',
+  remove: (effect: string) => `— remove from this file (${effect})`,
+  effectGlobal: (value: string) => `the global value will apply: ${value}`,
+  effectProject: (value: string) => `the project value still wins: ${value}`,
+  effectDefault: 'no value — the skill uses its own default',
+  enter: 'Enter a value…',
+  back: '← back',
+  discard: (n: number) => `Discard ${n} unsaved change(s)?`,
+  saved: (n: number, file: string) => `Saved ${n} change(s) to ${file}`,
+  editError: (key: string, message: string) => `${key}: ${message}`,
+  unsavedMark: ' *',
+  section: (name: string) => `── ${name} ──`,
+  extensionSection: (name: string) => `── ${EXTENSIONS_SECTION}: ${name} ──`,
+  state: (target: string, rows: number, pending: number) => `edit target=${target} rows=${rows} pending=${pending}`,
+} as const;
