@@ -784,6 +784,8 @@ Extension skills and subagents can use template variables that are substituted a
 | `{{agent_call_worker}}` | `subagent_type: general-purpose,` | The same for a subagent that can write files |
 | `{{agent_call_worker_quoted}}` | `subagent_type: "general-purpose",` | The same, with the type in quotes (the spelling of multi-line call blocks) |
 | `{{agent_skill_call:<skill>}}` | `Call the Skill tool with skill "<skill>" and …` | At the start of a `prompt: "…"` line: makes the subagent load the skill; the text after it up to the closing quote is the skill's arguments. Claude Code: a Skill-tool call; every other agent: a read of `<skills dir>/<skill>/SKILL.md` |
+| `{{unikit_project_dir}}` | `.unikit` | Project folder of UniKit |
+| `{{unikit_global_dir}}` | `~/.unikit` | Global folder, written literally; the folder `UNIKIT_GLOBAL_DIR` points at is resolved by `unikit-ai config`, not here |
 
 The `{{agent_*}}` variables are substituted in skills only (`SKILL.md` and `references/`); in subagent files and system assets they are empty, and `{{agent_skill_call:…}}` stays as written (a guard keeps it out of those files). They come from the agent profile - see [Subagents](subagents.md#subagent-profile-per-agent). The system-file variables further down are the opposite: they depend on neither the agent nor the engine, so they are substituted everywhere the template runs - in skills and their `references/`, in the text of extensions (injection blocks, reference files, and the skills and subagents an extension adds), in subagent files and in `dev-principles.md`. The other system files (the flat contracts, the `gamedesign/` files and the `engine-bridges/` tree) are copied without any substitution.
 

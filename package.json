@@ -85,6 +85,7 @@
       "scripts/test-bridge-order.mjs",
       "scripts/test-bridge-rules.mjs",
       "scripts/test-bridges.mjs",
+      "scripts/test-config-layers.mjs",
       "scripts/test-config-tolerance.mjs",
       "scripts/test-engine-files.mjs",
       "scripts/test-engine-filter.mjs",
@@ -115,7 +116,8 @@
     "fs-extra": "^11.2.0",
     "inquirer": "^9.2.15",
     "semver": "^7.7.4",
-    "smol-toml": "^1.6.1"
+    "smol-toml": "^1.6.1",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/fs-extra": "^11.0.4",

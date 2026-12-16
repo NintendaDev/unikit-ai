@@ -6,6 +6,8 @@ import { expandSkillCalls, renderCallHead } from './skill-call.js';
 import type { SkillCallForm } from './constants-skill-call.js';
 import { SYSTEM_PATH_VARS, TEMPLATE_VAR_NAMES } from './constants-template.js';
 import type { SystemTemplateVars } from './constants-template.js';
+import { UNIKIT_DIR } from './constants.js';
+import { GLOBAL_DIR_DISPLAY } from './constants-config.js';
 
 const DEFAULT_ENGINE_BRIDGE_MCP_CODE = 'EngineMCP';
 
@@ -30,6 +32,12 @@ export interface TemplateVars extends SystemTemplateVars {
   agent_call_reader: string;
   agent_call_worker: string;
   agent_call_worker_quoted: string;
+  /**
+   * `.unikit` / `~/.unikit` literally — never the value of UNIKIT_GLOBAL_DIR, never an absolute path
+   * (installed skills are shared through git). REQ-012.
+   */
+  unikit_project_dir: string;
+  unikit_global_dir: string;
   /** Internal, not a `{{name}}` of its own: the form `{{agent_skill_call:<skill>}}` expands to; '' leaves the token as written. */
   agent_skill_call_form: SkillCallForm | '';
 }
@@ -43,6 +51,12 @@ export function buildEngineVars(engineId: string, mcpBridgeCode?: string | null)
     engine_bridge_mcp_code: mcpBridgeCode ?? DEFAULT_ENGINE_BRIDGE_MCP_CODE,
   };
 }
+
+/** The two folders of UniKit: constant on every machine, so no hash needs a component for them (F-12). */
+export const UNIKIT_DIR_VARS: Pick<TemplateVars, 'unikit_project_dir' | 'unikit_global_dir'> = {
+  unikit_project_dir: UNIKIT_DIR,
+  unikit_global_dir: GLOBAL_DIR_DISPLAY,
+};
 
 export function buildTemplateVars(agent: AgentConfig): TemplateVars {
   return {
@@ -62,6 +76,7 @@ export function buildTemplateVars(agent: AgentConfig): TemplateVars {
     agent_call_worker: renderCallHead(agent.subagentProfile, 'worker', false),
     agent_call_worker_quoted: renderCallHead(agent.subagentProfile, 'worker', true),
     agent_skill_call_form: agent.subagentProfile.skillCall,
+    ...UNIKIT_DIR_VARS,
     ...SYSTEM_PATH_VARS,
   };
 }

@@ -71,6 +71,7 @@ child_start grepshim    bash "$SCRIPT_DIR/test-grep-shim.sh"
 child_start treehash    node "$SCRIPT_DIR/test-tree-hash.mjs"
 child_start engineset   bash "$SCRIPT_DIR/test-engine-set.sh"
 child_start extpkg      bash "$SCRIPT_DIR/test-extension-package.sh"
+child_start configcli   bash "$SCRIPT_DIR/test-config-cli.sh"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -13428,6 +13429,26 @@ else
 fi
 
 # ─────────────────────────────────────────────
+# Part 7f14: config-layers unit tests (scripts/test-config-layers.mjs)
+# Paths, the merge rule, the edit at the range of one node on the real template, the key catalog,
+# the parse of keys and values, the two folder variables (GC-u1…GC-u21).
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f14: config-layers unit tests${NC}"
+
+set +e
+CONFIG_LAYERS_OUTPUT=$(node "$ROOT_DIR/scripts/test-config-layers.mjs" 2>&1)
+CONFIG_LAYERS_EXIT=$?
+set -e
+
+if [[ $CONFIG_LAYERS_EXIT -eq 0 ]]; then
+    pass "Config-layers unit tests (GC-u1…GC-u21)"
+    echo "$CONFIG_LAYERS_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Config-layers unit tests (GC-u1…GC-u21)"
+    echo "$CONFIG_LAYERS_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
 # Part 7g: validate <!-- unikit:agents --> markers in skills/subagents
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 7g: agent-marker validation${NC}"
@@ -15019,6 +15040,23 @@ if [[ $EXT_PACKAGE_SMOKE_EXIT -eq 0 ]]; then
 else
     fail "extension acceptance smoke tests"
     echo "$EXT_PACKAGE_SMOKE_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 10e: config smoke tests (scripts/test-config-cli.sh, GC-1…GC-14)
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 10e: config smoke tests${NC}"
+
+child_wait configcli
+CONFIG_CLI_SMOKE_OUTPUT="$CHILD_OUTPUT"
+CONFIG_CLI_SMOKE_EXIT="$CHILD_EXIT"
+
+if [[ $CONFIG_CLI_SMOKE_EXIT -eq 0 ]]; then
+    pass "config smoke tests"
+    echo "$CONFIG_CLI_SMOKE_OUTPUT" | grep '✓' | sed 's/^/    /'
+else
+    fail "config smoke tests"
+    echo "$CONFIG_CLI_SMOKE_OUTPUT" | sed 's/^/      /'
 fi
 
 # ─────────────────────────────────────────────

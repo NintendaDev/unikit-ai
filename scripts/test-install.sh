@@ -981,7 +981,7 @@ KIMI_INIT_OUTPUT="$TMPDIR/kimi-init.out"
 ") > "$KIMI_INIT_OUTPUT" 2>&1
 assert_contains "$KIMI_INIT_OUTPUT" '\.kimi-code/kimi-subagent-models\.toml' \
   "Kimi init welcome prints the pool template path"
-assert_contains "$KIMI_INIT_OUTPUT" 'does not write global config' \
+assert_contains "$KIMI_INIT_OUTPUT" 'does not write the Kimi global config' \
   "Kimi init welcome says global config is not written"
 
 KIMI_UPDATE_OUTPUT="$TMPDIR/kimi-update.out"
@@ -3409,5 +3409,12 @@ echo "  ✓ agent-filter no-leak sweep: 0 leaks across $SWEPT_FILE_COUNT install
 
 echo ""
 node "$ROOT_DIR/scripts/test-provider-rule-flow.mjs"
+
+# REQ-011: init / update never create the global settings folder (UNIKIT_GLOBAL_DIR, test-fixtures.sh).
+if [[ -e "$UNIKIT_GLOBAL_DIR" ]]; then
+  echo "Assertion failed: the global settings folder was created by the CLI: $UNIKIT_GLOBAL_DIR"
+  exit 1
+fi
+echo "  ✓ global settings folder: not created by any run of this script"
 
 echo "install smoke tests passed"

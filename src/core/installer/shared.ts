@@ -13,7 +13,7 @@ import path from 'path';
 import { readSourceForAgent } from '../agent-filter.js';
 import { systemDir } from '../constants.js';
 import { SYSTEM_PATH_VARS } from '../constants-template.js';
-import { buildEngineVars, processTemplate } from '../template.js';
+import { buildEngineVars, processTemplate, UNIKIT_DIR_VARS } from '../template.js';
 import type { TemplateVars } from '../template.js';
 import { getTransformer } from '../transformer.js';
 import { getDataDir, readTextFile, writeTextFile } from '../../utils/fs.js';
@@ -72,6 +72,8 @@ export function buildSubagentTemplateVars(
     agent_call_worker: '',
     agent_call_worker_quoted: '',
     agent_skill_call_form: '',
+    // Not blank, unlike the agent slots: a subagent file gets the two folders too (REQ-012).
+    ...UNIKIT_DIR_VARS,
     ...SYSTEM_PATH_VARS,
   };
   if (engineId) {

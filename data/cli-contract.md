@@ -125,6 +125,41 @@ Switch the project to another engine (an engine id as `init` offers them; an unk
 Flags: `--bridges <ids>|none`
 Output: Human-readable: one summary line `Engine: <from> → <to>. Bridges: <ids|none>. Code rules: N refetched, M removed, K kept.` followed by the update report. Exit 0 also when the engine is already the requested one.
 
+## Config Commands
+
+`config` reuses the exit-code table above but only ever returns the codes below.
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success — including a read that finds the key `unset` and an `unset` with nothing to remove |
+| 1 | No `.unikit.json` in the current folder for `--project`, or no `.unikit/config.yaml` to write into (run /unikit first — the CLI never creates the project file) |
+| 3 | Invalid arguments: a malformed key, a value of the wrong type, both or neither of `--project` / `--global` on a write, a key no catalog declares, a key of the section of an installed extension whose name has a dot, or a section where a value is written |
+| 5 | The settings file to write is not valid YAML, is written in flow style where the edit lands, or the edit would change other settings — nothing is written |
+
+### `unikit-ai config get <key> [--project|--global]`
+
+Print the value of one dotted key and where it comes from. Without a flag the project file wins over the global file (mappings merge key by key, a list or a scalar of the project replaces the global one); `--project` or `--global` read that one file. The CLI knows no defaults: a key in neither file is `unset`, and the skill applies its own default. A settings file that does not parse is ignored with one WARN line on stderr. Outside a project only the global file is read. Exit 0 on every read.
+Flags: `--project`, `--global`, `--json`
+Output: {"value": <value|null>, "source": "project|global|merged|unset"} with --json (one line on stdout); without it the value as text (a section as YAML), nothing when unset.
+
+### `unikit-ai config list [--project|--global]`
+
+List the keys of the framework (read from the config template) and of the installed extensions (their `settings` in `extension.json`), plus every key a file holds that no catalog declares, with the value of each file and the value in effect. Outside a project there is no PROJECT column.
+Flags: `--project`, `--global`, `--json`
+Output: Text: columns KEY, PROJECT, GLOBAL, EFFECTIVE (`<value> (<source>)`, `—` when absent); with a flag KEY and that file. --json: [{ key, type, values?, project?, global?, value, source }].
+
+### `unikit-ai config set <key> <value> --project|--global`
+
+Write one value into the project file or the global file (exactly one flag). The key must be declared — by the template, or by the `settings` of an installed extension (a key of an extension not installed here is written as a string, unchecked); the value is checked against its type (`true`/`false`, a number, one of an enum). The file changes in one place only: comments, alignment and every other value stay byte for byte. The project file must already exist (/unikit creates it); the global file and its folder are created on the first write.
+Flags: `--project`, `--global`
+Output: One line `Set <key> = <value> in <file>`.
+
+### `unikit-ai config unset <key> --project|--global`
+
+Remove one key from the project file or the global file (exactly one flag); a section left empty goes too. The key is not checked against the catalog, so a misspelt key can be removed. A key that is not set is not an error.
+Flags: `--project`, `--global`
+Output: One line `Removed <key> from <file>` or `<key> is not set in <file>`.
+
 ## General Commands
 
 ### `unikit-ai init`

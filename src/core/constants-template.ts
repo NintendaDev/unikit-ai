@@ -165,6 +165,8 @@ export const FIXED_TEMPLATE_VAR_NAMES = [
   'agent_call_reader',
   'agent_call_worker_quoted',
   'agent_call_worker',
+  'unikit_project_dir',
+  'unikit_global_dir',
 ] as const;
 
 /**

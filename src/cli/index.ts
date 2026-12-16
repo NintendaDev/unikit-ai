@@ -21,6 +21,13 @@ import {
   genresListCommand, genresShowCommand, genresInstallCommand,
 } from './commands/genres.js';
 import { engineSetCommand } from './commands/engine.js';
+import { configGetCommand, configSetCommand, configUnsetCommand } from './commands/config.js';
+import { configListCommand } from './commands/config-list.js';
+import {
+  CONFIG_GROUP_DESCRIPTION, CONFIG_GET_DESCRIPTION, CONFIG_LIST_DESCRIPTION, CONFIG_SET_DESCRIPTION,
+  CONFIG_UNSET_DESCRIPTION, CONFIG_PROJECT_FLAG_DESCRIPTION, CONFIG_GLOBAL_FLAG_DESCRIPTION,
+  CONFIG_JSON_FLAG_DESCRIPTION,
+} from '../core/constants-config.js';
 import {
   ENGINE_GROUP_DESCRIPTION, ENGINE_SET_BRIDGES_DESCRIPTION, ENGINE_SET_DESCRIPTION,
 } from '../core/constants-engine-set.js';
@@ -246,6 +253,35 @@ engine.command('set <id>')
   .description(ENGINE_SET_DESCRIPTION)
   .option('--bridges <ids>', ENGINE_SET_BRIDGES_DESCRIPTION)
   .action((id: string, options: { bridges?: string }) => engineSetCommand(id, options));
+
+// --- Config commands ---
+//
+// The project file `.unikit/config.yaml` over the global file `~/.unikit/config.yaml` (DEC-011…DEC-024).
+// The flags live on the subcommands only (no parent/subcommand flag quirk). Exit codes: 0/1/3/5.
+
+const cfg = program.command('config').description(CONFIG_GROUP_DESCRIPTION);
+cfg.command('get <key>')
+  .description(CONFIG_GET_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .option('--json', CONFIG_JSON_FLAG_DESCRIPTION)
+  .action(configGetCommand);
+cfg.command('list')
+  .description(CONFIG_LIST_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .option('--json', CONFIG_JSON_FLAG_DESCRIPTION)
+  .action(configListCommand);
+cfg.command('set <key> <value>')
+  .description(CONFIG_SET_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .action(configSetCommand);
+cfg.command('unset <key>')
+  .description(CONFIG_UNSET_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .action(configUnsetCommand);
 
 async function loadExtensionCommands(): Promise<void> {
   try {

@@ -3548,5 +3548,11 @@ assert_exists "$BRULE_BIO" "bridge rule: explicit installation restores the miss
 assert_not_contains "$BRULE_BIO" 'A line the user added' "bridge rule: ...from the registry, not from the edited copy"
 echo "  ✓ bridge rule: consent required, references delivered, settled unchanged, edited kept, obsolete removed, restoration explicit"
 
+# REQ-011: init / update never create the global settings folder (UNIKIT_GLOBAL_DIR, test-fixtures.sh).
+if [[ -e "$UNIKIT_GLOBAL_DIR" ]]; then
+  echo "Assertion failed: the global settings folder was created by the CLI: $UNIKIT_GLOBAL_DIR"
+  exit 1
+fi
+echo "  ✓ global settings folder: not created by any run of this script"
 echo ""
 echo "update smoke tests passed"
