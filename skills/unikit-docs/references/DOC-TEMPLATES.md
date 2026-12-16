@@ -4,7 +4,7 @@ Content guidelines and templates for each documentation page type.
 
 ## Language Note
 
-All templates below show English examples. When the project language (from `.unikit/config.yaml`, keys `language.ui` / `language.artifacts`) is not English, translate all prose — headings, descriptions, table header labels, bullet text, navigation links — into the configured language. Keep code identifiers, file paths, class names, and framework names in English.
+All templates below show English examples. When the project language (`language.ui` / `language.artifacts`, **Config reads.**) is not English, translate all prose — headings, descriptions, table header labels, bullet text, navigation links — into the configured language. Keep code identifiers, file paths, class names, and framework names in English.
 
 Example with `"language": "ru"`:
 - `## Tech Stack` → `## Технологический стек`

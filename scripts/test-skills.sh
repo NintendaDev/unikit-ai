@@ -10101,7 +10101,8 @@ if [[ -z "$BX_WHY" ]]; then
     # 66820 -> 66880: research-link simplification, 2026-11-06 — the two grants of the hash script and the report line of a skipped check, less the pointer to the retired digest section
     # 66880 -> 66450: the tree hash left the skill for a script, 2026-11-06 — one short command instead of the pipeline and its rules
     # 66450 -> 66570: review of that change — a stale old record until the next full run, and a command that did not answer names no single cause
-    bx_max "BC-1:skill-size" 66570 "$UNIKIT_VERIFY_SKILL"
+    # 66570 -> 66970: the **Config reads.** pointer and the two grants of `unikit-ai config get` every skill carries (CFR-2), 2026-12-17
+    bx_max "BC-1:skill-size" 66970 "$UNIKIT_VERIFY_SKILL"
 
     # (BC-2) verify's branch: headings, the two level sentences, and the one place of suggested_next
     BX_CHK=$((BX_CHK + 1))
@@ -10155,7 +10156,8 @@ if [[ -z "$BX_WHY" ]]; then
     # 62560 -> 62580: the Subagent arguments pointer moved out of the alias section into one of its own (AP-22), +15 bytes of heading
     # 62580 -> 62720: research archive, 2026-10-28 — the linked research is read from the folder the contract's "Finding the folder" returns (+140 bytes)
     # 62720 -> 63100: research-link simplification, 2026-11-06 — the one reading rule of an index moved out of the contract into each reader, and the two grants of the hash script in place of the digest utilities
-    bx_max "BS-3:skill-size" 63100 "$UNIKIT_IMPROVE_SKILL"
+    # 63100 -> 63515: the **Config reads.** pointer and the two grants of `unikit-ai config get` every skill carries (CFR-2), 2026-12-17
+    bx_max "BS-3:skill-size" 63515 "$UNIKIT_IMPROVE_SKILL"
 
     # (BX-1) the four branch files: no agent-filter markers, no engine words, all point at the contract
     for f in "$BP_REF" "$BM_REF" "$BC_REF" "$BS_REF"; do
@@ -10195,7 +10197,8 @@ if [[ -z "$BX_WHY" ]]; then
     # 54520 -> 54540: the Subagent arguments pointer moved out of the alias section into one of its own (AP-22), +14 bytes of heading
     # 54540 -> 54640: research-link simplification, 2026-11-06 — the two grants of the hash script
     # 54640 -> 54425: a commit no longer moves the tree hash, 2026-11-06 — the paragraph that wrapped every commit is gone
-    bx_max "BM-6:implement-skill-size" 54425 "$UNIKIT_IMPLEMENT_SKILL"
+    # 54425 -> 54840: the **Config reads.** pointer and the two grants of `unikit-ai config get` every skill carries (CFR-2), 2026-12-17
+    bx_max "BM-6:implement-skill-size" 54840 "$UNIKIT_IMPLEMENT_SKILL"
     # (BC-4) a measurement the user skipped is a skipped row, not a blocker
     bx_has "BC-4:skipped-measure-is-a-blocker" '⏭️ SKIPPED' "$BC_REF"
     # (BC-5) a name stated in ## Not measured is accounted for — a measurement the user skipped is not a blocker
@@ -11428,8 +11431,9 @@ else
     for g in 'Skill' 'Bash'; do
         EXP_CHK=$((EXP_CHK + 1)); ! grep -qxF "  - $g" <<< "$EXP_FM" || EXP_WHY+=" EXP-1:forbidden-tool($g)"
     done
+    # 5 -> 6: the `Bash(unikit-ai config get *)` grant every skill carries for its **Config reads.** pointer (CFR-2)
     EXP_BASH_N="$({ grep -c '^  - Bash' <<< "$EXP_FM" || true; })"
-    EXP_CHK=$((EXP_CHK + 1)); [[ "$EXP_BASH_N" == "5" ]] || EXP_WHY+=" EXP-1:bash-pattern-count=${EXP_BASH_N}"
+    EXP_CHK=$((EXP_CHK + 1)); [[ "$EXP_BASH_N" == "6" ]] || EXP_WHY+=" EXP-1:bash-pattern-count=${EXP_BASH_N}"
     EXP_CHK=$((EXP_CHK + 1)); grep -qE '^# Game Design .* Experiment Partner$' "$EXP_SKILL" || EXP_WHY+=" EXP-1:no-title"
     EXP_CHK=$((EXP_CHK + 1)); grep -qE '^## Language Awareness .* BLOCKING PRE-REQUISITE$' "$EXP_SKILL" || EXP_WHY+=" EXP-1:no-language-block"
     for h in '## Delegation agents' '## Bootstrap Context (MANDATORY)' '## Intent resolution' '## Rules for every write' \
@@ -13747,7 +13751,7 @@ if [[ ! -s "$APX_ARGS_FILE" ]]; then
 else
     for apx_lit in \
         'Every subagent a skill launches takes a model and an effort argument' \
-        'together with `.unikit/system/subagent-roles.md` and `.unikit/config.yaml`' \
+        'together with `.unikit/system/subagent-roles.md`, once per run and never at Bootstrap; read the config keys it names as `.unikit/system/config-read.md` says' \
         'The role of a launch — reader, validator or executor — decides which config key it reads' \
         'WARN [delegation] subagent-roles table missing — every launch treated as an executor' \
         'explicit word.** The user has asked for the argument in so many words' \
@@ -13913,7 +13917,7 @@ for apx_f in "$ROOT_DIR"/subagents/*.md; do
         APX_COORD_N=$((APX_COORD_N + 1))
         [[ "${apx_has:-0}" -ge 1 ]] || APX_WHY+=" AP-20:launcher-without-section:${apx_f#"$ROOT_DIR"/}"
         for apx_lit in \
-            '`.unikit/system/subagent-arguments.md`, `.unikit/system/subagent-roles.md` and `.unikit/config.yaml`' \
+            '`.unikit/system/subagent-arguments.md` and `.unikit/system/subagent-roles.md`, and read the config keys below as `.unikit/system/config-read.md` says' \
             'On Claude Code the keys are `subagents.model.claude.<role>` and `subagents.effort.claude.<role>`' \
             'as the `model` and `effort` call parameters of the launch' \
             'A parameter with nothing to pass is left out of the call' \
@@ -14194,6 +14198,204 @@ else
     fail "UQ-1…UQ-9 user questions:$UQ_WHY"
 fi
 # <<< UQ block
+
+# ─────────────────────────────────────────────
+# Part 7g14: CFR-1…CFR-6 — config reads go through `unikit-ai config get`
+# ─────────────────────────────────────────────
+# One flat contract, data/config-read.md, says how a skill reads a setting: `unikit-ai config get <key> --json`,
+# which applies the project file over the global one; a hand-read file applies neither. Every skill (each reads
+# `language.*` through LANGUAGE_RULES.md) and every agent file that names a config key carries ONE pointer line
+# `**Config reads.**` above its first `## ` heading and the grant of the command in both shells. Which files carry
+# it is derived (the grant, the LANGUAGE_RULES.md path, a key named in an agent file), never listed. A direct read
+# is caught by an ALLOW-LIST, not by words: "use `language.ui` from `.unikit/config.yaml`" holds no "read", and a
+# word search missed more than half of the reads. `/unikit` is the writer of the project file: it reads its own
+# values with `--project` only and never names the global layer. Prefix CFR-, because CR- is the content-read
+# family. A process start costs ~0.2 s on Windows, so every check reads all its files in ONE awk or grep and the
+# rest is bash. Own accumulators CFR_*; every grep inside $( … ) / < <( … ) is wrapped in { … || true; }.
+echo -e "\n${BOLD}Part 7g14: config reads through unikit-ai config get (CFR)${NC}"
+
+CFR_WHY=""
+CFR_N=0
+CFR_FILE="$ROOT_DIR/data/config-read.md"
+CFR_POINTER='**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.'
+CFR_POINTER_UNIKIT='**Config reads.** This skill reads its own values with `unikit-ai config get <key> --project --json` as `.unikit/system/config-read.md` says and never reads the global file; it writes `.unikit/config.yaml` itself, as its steps say. If the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.'
+CFR_BASH_GRANT='  - Bash(unikit-ai config get *)'
+CFR_PS_GRANT='  - PowerShell(unikit-ai config get *)'
+CFR_UNIKIT_SKILL="$ROOT_DIR/skills/unikit/SKILL.md"
+
+# One awk over every file given: per file one tab-separated line
+# "<file> <bash grant> <powershell grant> <bare Bash tool> <pointers> <first pointer line> <first ## line>
+#  <names LANGUAGE_RULES.md> <names a config key in backticks> <pointers whose text is not the expected one>".
+# The expected text is CFR_POINTER_UNIKIT for <unikit file> and CFR_POINTER for every other file (CFR-3).
+cfr_scan() { # <unikit file> <file>...
+    local unikit="$1"; shift
+    awk -v bg="$CFR_BASH_GRANT" -v pg="$CFR_PS_GRANT" -v p="$CFR_POINTER" -v pu="$CFR_POINTER_UNIKIT" -v uf="$unikit" '
+        function emit() { if (f != "") printf "%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", f, gb, gp, bare, pc, pl, h, lr, key, bad }
+        FNR == 1 { emit(); f = FILENAME; fm = 0; body = 0; gb = gp = bare = pc = pl = h = lr = key = bad = 0 }
+        FNR == 1 && /^---$/ { fm = 1; next }
+        fm && /^---$/ { fm = 0; body = 1; next }
+        fm && $0 == bg { gb = 1 }
+        fm && $0 == pg { gp = 1 }
+        fm && $0 == "  - Bash" { bare = 1 }
+        body && /^## / && !h { h = FNR }
+        /^\*\*Config reads\.\*\*/ { pc++; if (!pl) pl = FNR; if ($0 != (f == uf ? pu : p)) bad++ }
+        index($0, ".unikit/system/LANGUAGE_RULES.md") { lr = 1 }
+        /`(language|git|testing|workflow)\.[a-z_.]+`|`subagents\.(model|effort)/ { key = 1 }
+        END { emit() }' "$@"
+}
+
+# (CFR-4) the lines that name the project file and are not the pointer, as "<file>:<line>"; reads `grep -n` output
+cfr_direct_reads() { # <grep -nF output, "file:line:text"> → CFR_DIRECT (list), CFR_PTR_LINES, CFR_ALLOWED_LINES
+    local l file rest n text rel
+    CFR_DIRECT=""
+    while IFS= read -r l; do
+        [[ -n "$l" ]] || continue
+        file="${l%%:*}"; rest="${l#*:}"; n="${rest%%:*}"; text="${rest#*:}"
+        rel="${file#"$ROOT_DIR"/}"
+        CFR_N=$((CFR_N + 1))
+        case "$rel" in
+            skills/unikit/*|skills/unikit-help/*|data/config-read.md|data/cli-contract.md)
+                CFR_ALLOWED_LINES=$((CFR_ALLOWED_LINES + 1)); continue ;;
+        esac
+        if [[ "$text" == "$CFR_POINTER" ]]; then CFR_PTR_LINES=$((CFR_PTR_LINES + 1)); else CFR_DIRECT+=" CFR-4:direct-read:$rel:$n"; fi
+    done <<< "$1"
+}
+
+# (CFR-1) the contract: its formulations, flat (no variable), no agent named
+if [[ ! -s "$CFR_FILE" ]]; then
+    CFR_WHY+=" CFR-1:missing-contract"
+else
+    CFR_TEXT="$(<"$CFR_FILE")"
+    for cfr_lit in \
+        '`unikit-ai config get <key> --json`' \
+        '"source": "project" | "global" | "merged" | "unset"' \
+        '## Reading a value' \
+        '## When the command cannot run' \
+        '`WARN [config] unikit-ai config unavailable — read the project file only`' \
+        'Never open `.unikit/config.yaml`'; do
+        CFR_N=$((CFR_N + 1))
+        [[ "$CFR_TEXT" == *"$cfr_lit"* ]] || CFR_WHY+=" CFR-1:contract-lacks(${cfr_lit:0:28})"
+    done
+    for cfr_ban in '{{' 'Claude' 'Codex' 'Cursor' 'Kimi' 'Antigravity' 'Qwen' 'OpenCode' 'Gemini'; do
+        CFR_N=$((CFR_N + 1))
+        [[ "$CFR_TEXT" != *"$cfr_ban"* ]] || CFR_WHY+=" CFR-1:names($cfr_ban)"
+    done
+fi
+
+# (CFR-2) carriers: a skill with the grant (and every skill that reads LANGUAGE_RULES.md) carries both grants and
+#         ONE pointer above its first heading; a skill without the grant carries no pointer. An agent file that names
+#         a config key carries the pointer and a shell to run the command with. (CFR-3) every pointer's text.
+CFR_CARRIERS=0
+CFR_AGENTS=0
+while IFS=$'\t' read -r cfr_f cfr_gb cfr_gp cfr_bare cfr_pc cfr_pl cfr_h cfr_lr cfr_key cfr_bad; do
+    [[ -n "$cfr_f" ]] || continue
+    cfr_rel="${cfr_f#"$ROOT_DIR"/}"
+    CFR_N=$((CFR_N + 1))
+    [[ "$cfr_bad" == 0 ]] || CFR_WHY+=" CFR-3:pointer-text:$cfr_rel"
+    case "$cfr_rel" in
+        skills/*) cfr_carrier="$cfr_gb" ;;
+        *)        cfr_carrier="$cfr_key" ;;
+    esac
+    if [[ "$cfr_carrier" == 1 ]]; then
+        if [[ "$cfr_rel" == skills/* ]]; then
+            CFR_CARRIERS=$((CFR_CARRIERS + 1))
+            [[ "$cfr_gp" == 1 ]] || CFR_WHY+=" CFR-2:no-powershell-grant:$cfr_rel"
+        else
+            CFR_AGENTS=$((CFR_AGENTS + 1))
+            [[ "$cfr_bare" == 1 || "$cfr_gb" == 1 ]] || CFR_WHY+=" CFR-2:agent-without-shell:$cfr_rel"
+        fi
+        if [[ "$cfr_pc" != 1 ]]; then
+            CFR_WHY+=" CFR-2:pointer-count=$cfr_pc:$cfr_rel"
+        elif [[ "$cfr_h" -gt 0 && "$cfr_pl" -gt "$cfr_h" ]]; then
+            CFR_WHY+=" CFR-2:pointer-below-first-heading:$cfr_rel"
+        fi
+    else
+        [[ "$cfr_rel" == skills/* && "$cfr_lr" == 1 ]] && CFR_WHY+=" CFR-2:no-pointer:$cfr_rel"
+        [[ "$cfr_pc" == 0 ]] || CFR_WHY+=" CFR-2:pointer-without-grant-or-key:$cfr_rel"
+    fi
+done < <(cfr_scan "$CFR_UNIKIT_SKILL" "$ROOT_DIR"/skills/*/SKILL.md "$ROOT_DIR"/subagents/*.md)
+[[ "$CFR_CARRIERS" -gt 0 ]] || CFR_WHY+=" CFR-2:no-carrier-found"
+[[ "$CFR_AGENTS" -gt 0 ]] || CFR_WHY+=" CFR-2:no-agent-file-names-a-key"
+
+# (CFR-4) no direct read outside the allow-list: skills/unikit/** (the writer of the project file and the
+#         LANGUAGE_RULES.md template, held by CFR-5/CFR-6), skills/unikit-help/** (help about the project's files),
+#         the contract itself and data/cli-contract.md (what the `config` commands write — the CLI, not a read).
+CFR_PTR_LINES=0
+CFR_ALLOWED_LINES=0
+cfr_direct_reads "$({ grep -rnF --include='*.md' '.unikit/config.yaml' "$ROOT_DIR/skills" "$ROOT_DIR/subagents" "$ROOT_DIR/data" || true; })"
+CFR_WHY+="$CFR_DIRECT"
+[[ "$CFR_ALLOWED_LINES" -gt 0 ]] || CFR_WHY+=" CFR-4:allow-list-saw-nothing"
+[[ "$CFR_PTR_LINES" -gt 0 ]] || CFR_WHY+=" CFR-4:no-pointer-line-seen"
+
+# (CFR-5) /unikit reads its own values with --project and never names the global layer. The frontmatter grants
+#         and the two files that serve every skill (the LANGUAGE_RULES.md template, the config template) are exempt.
+CFR_UNIKIT_GETS=0
+CFR_UNIKIT_PROJECT_FILES=""
+while IFS= read -r cfr_l; do
+    [[ -n "$cfr_l" ]] || continue
+    cfr_file="${cfr_l%%:*}"; cfr_rest="${cfr_l#*:}"; cfr_n="${cfr_rest%%:*}"; cfr_text="${cfr_rest#*:}"
+    cfr_rel="${cfr_file#"$ROOT_DIR"/}"
+    case "$cfr_rel" in */references/LANGUAGE_RULES_TEMPLATE.md|*/references/config-template.yaml) continue ;; esac
+    [[ "$cfr_text" == "$CFR_BASH_GRANT" || "$cfr_text" == "$CFR_PS_GRANT" ]] && continue
+    CFR_N=$((CFR_N + 1)); CFR_UNIKIT_GETS=$((CFR_UNIKIT_GETS + 1))
+    if [[ "$cfr_text" == *"--project"* ]]; then
+        CFR_UNIKIT_PROJECT_FILES+=" $cfr_rel"
+    else
+        CFR_WHY+=" CFR-5:get-without-project:$cfr_rel:$cfr_n"
+    fi
+done <<< "$({ grep -rnF 'unikit-ai config get' "$ROOT_DIR/skills/unikit" || true; })"
+[[ "$CFR_UNIKIT_GETS" -gt 0 ]] || CFR_WHY+=" CFR-5:no-config-get-in-unikit"
+for cfr_rel in skills/unikit/SKILL.md skills/unikit/references/mode-menu.md; do
+    CFR_N=$((CFR_N + 1))
+    [[ "$CFR_UNIKIT_PROJECT_FILES " == *" $cfr_rel "* ]] || CFR_WHY+=" CFR-5:no-project-read:$cfr_rel"
+done
+while IFS= read -r cfr_l; do
+    [[ -n "$cfr_l" ]] || continue
+    cfr_file="${cfr_l%%:*}"; cfr_rest="${cfr_l#*:}"
+    cfr_rel="${cfr_file#"$ROOT_DIR"/}"
+    case "$cfr_rel" in */references/LANGUAGE_RULES_TEMPLATE.md|*/references/config-template.yaml) continue ;; esac
+    CFR_WHY+=" CFR-5:names-the-global-layer:$cfr_rel:${cfr_rest%%:*}"
+done <<< "$({ grep -rnE -- '--global|~/\.unikit|UNIKIT_GLOBAL_DIR|\{\{unikit_global_dir\}\}' "$ROOT_DIR/skills/unikit" || true; })"
+
+# (CFR-6) the texts that tell every skill how to read: the LANGUAGE_RULES.md template, the subagent-arguments
+#         contract, and the actualization mode that leaves the `extensions` section alone
+cfr_need() { # <reason> <literal> <file>
+    CFR_N=$((CFR_N + 1))
+    grep -qF -- "$2" "$3" || CFR_WHY+=" $1"
+}
+cfr_need "CFR-6:template-command" '`unikit-ai config get language --json`' "$ROOT_DIR/skills/unikit/references/LANGUAGE_RULES_TEMPLATE.md"
+cfr_need "CFR-6:template-contract" '.unikit/system/config-read.md' "$ROOT_DIR/skills/unikit/references/LANGUAGE_RULES_TEMPLATE.md"
+cfr_need "CFR-6:subagent-arguments-contract" '.unikit/system/config-read.md' "$ROOT_DIR/data/subagent-arguments.md"
+cfr_need "CFR-6:mode-config-extensions" 'Keys under the top-level `extensions` section are settings of installed extensions' "$ROOT_DIR/skills/unikit/references/mode-config.md"
+
+# Self-test: CFR-3 and CFR-4 can turn red. Copies of one SKILL.md in $CHILD_DIR (outside the tree, removed on
+# exit): one with a changed pointer, one with a direct read added. Same functions, same allow-list.
+CFR_SELF=""
+cfr_probe_src="$ROOT_DIR/skills/unikit-todo/SKILL.md"
+cfr_probe_dir="$CHILD_DIR/cfr-self-test"
+mkdir -p "$cfr_probe_dir"
+{ sed 's/a section at a time, never by opening the file/a section at a time/' "$cfr_probe_src" > "$cfr_probe_dir/pointer.md"; } || true
+{ cat "$cfr_probe_src"; printf '%s\n' 'Read `.unikit/config.yaml` and take `language.ui`.'; } > "$cfr_probe_dir/direct.md"
+cfr_probe_bad="$({ cfr_scan "$CFR_UNIKIT_SKILL" "$cfr_probe_dir/pointer.md" || true; } | { cut -f10 || true; })"
+[[ "$cfr_probe_bad" == 1 ]] || CFR_SELF+=" CFR-self:CFR-3-stays-green(bad=$cfr_probe_bad)"
+cfr_saved=("$CFR_N" "$CFR_PTR_LINES" "$CFR_ALLOWED_LINES")
+cfr_direct_reads "$({ grep -nF '.unikit/config.yaml' "$cfr_probe_dir/direct.md" /dev/null || true; })"
+[[ "$CFR_DIRECT" == *"CFR-4:direct-read:"*"direct.md:"* ]] || CFR_SELF+=" CFR-self:CFR-4-stays-green"
+CFR_N="${cfr_saved[0]}"; CFR_PTR_LINES="${cfr_saved[1]}"; CFR_ALLOWED_LINES="${cfr_saved[2]}"
+rm -rf "$cfr_probe_dir"
+if [[ -z "$CFR_SELF" ]]; then
+    pass "CFR self-test: a changed pointer fails CFR-3 and an added direct read fails CFR-4"
+else
+    fail "CFR self-test:$CFR_SELF"
+fi
+
+(( CFR_N > 0 )) || CFR_WHY+=" CFR:scanned-nothing"
+if [[ -z "$CFR_WHY" ]]; then
+    pass "CFR-1…CFR-6 config reads: the contract, the pointer and both grants in $CFR_CARRIERS skills and $CFR_AGENTS agent files, no direct read outside the allow-list, /unikit reads with --project only, the template and the actualization mode ($CFR_N checks)"
+else
+    fail "CFR-1…CFR-6 config reads:$CFR_WHY"
+fi
+# <<< CFR block
 
 # ─────────────────────────────────────────────
 # Part 7g4: UA-1…UA-4 — the agent directory rules and the universal agent (source level)

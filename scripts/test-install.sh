@@ -431,6 +431,20 @@ assert_not_contains "$USER_QUESTIONS_PATH" '\{\{' \
   "user-questions.md is a flat copy — no unresolved {{vars}}"
 
 # ─────────────────────────────────────────────────────
+# Test 1b-cfr: config-read.md installed as a system asset (flat copy, no vars)
+# How a skill reads a setting (`unikit-ai config get`); every skill carries the **Config reads.** pointer to it.
+# A byte-equal copy of data/config-read.md. Update-path coverage is test-update.sh 30cfr; the init.ts call site
+# is SA-1's job.
+# ─────────────────────────────────────────────────────
+CONFIG_READ_PATH="$CLAUDE_DIR/.unikit/system/config-read.md"
+assert_exists "$CONFIG_READ_PATH" "config-read.md created in .unikit/system/"
+if ! cmp -s "$CONFIG_READ_PATH" "$ROOT_DIR/data/config-read.md"; then
+  echo "Assertion failed: .unikit/system/config-read.md differs from data/config-read.md (must be a flat copy)"
+  exit 1
+fi
+echo "  ✓ config-read.md is a byte-equal flat copy of data/config-read.md"
+
+# ─────────────────────────────────────────────────────
 # Test 1b-mcp: the engine-bridge layer, EMPTY branch — this fixture selects zero
 # bridges (engineBridges.selected = {}), so nothing contributes a tree or a
 # BRIDGES.md and the directory must NOT be created. installEngineBridges treats an
@@ -3308,8 +3322,10 @@ assert_not_contains "$ROUTE_SKILL/SKILL.md" '\{\{(skills_dir|self_name)\}\}' "br
 assert_contains "$ROUTE_SKILL/SKILL.md" '\.claude/skills/unikit-bridge-route/references/format\.md' "bridge route: the reference is named by its installed path"
 assert_contains "$ROUTE_SKILL/SKILL.md" 'AskUserQuestion' "bridge route: the question tool is granted"
 assert_contains "$ROUTE_SKILL/SKILL.md" '^\*\*User questions\.\*\* Right before your first question' "bridge route: the user-questions pointer is carried"
-if grep -qE '^  - (Bash|Agent|Skill)' "$ROUTE_SKILL/SKILL.md"; then
-  echo "Assertion failed: bridge route must be granted no shell, subagent or skill"; exit 1
+# The one shell grant is the config read every skill carries (**Config reads.**, CFR-2).
+ROUTE_EXTRA_GRANTS="$({ grep -E '^  - (Bash|PowerShell|Agent|Skill)' "$ROUTE_SKILL/SKILL.md" || true; } | { grep -vxF -e '  - Bash(unikit-ai config get *)' -e '  - PowerShell(unikit-ai config get *)' || true; })"
+if [[ -n "$ROUTE_EXTRA_GRANTS" ]]; then
+  echo "Assertion failed: bridge route must be granted no shell beyond the config read, no subagent and no skill"; exit 1
 fi
 CODEX_ROUTE_FORMAT="$DOCS_SKILLS_DIR/.codex/skills/unikit-bridge-route/references/format.md"
 assert_exists "$CODEX_ROUTE_FORMAT" "bridge route (codex): the routing file format is delivered"

@@ -25,6 +25,8 @@ allowed-tools:
   - Skill
   - Agent
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 ---
 
 # UniKit Setup — Game Project Context Initialization
@@ -46,6 +48,8 @@ rely on for informed decision-making, including the canonical `.unikit/config.ya
 read at the start of every command.
 
 ---
+
+**Config reads.** This skill reads its own values with `unikit-ai config get <key> --project --json` as `.unikit/system/config-read.md` says and never reads the global file; it writes `.unikit/config.yaml` itself, as its steps say. If the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -72,7 +76,7 @@ Where this skill says to **invoke `<skill>`** — optionally "with the argument 
 ## Subagent launches
 
 **Subagent arguments.** Before the first subagent you launch, read `.unikit/system/subagent-arguments.md`
-and `.unikit/config.yaml` once and settle the model and effort of every launch as that file says.
+once and settle the model and effort of every launch as that file says.
 Keys: `subagents.model.{{agent_id}}.<role>`, `subagents.effort.{{agent_id}}.<role>`;
 built-in model of a reader and a validator: `"{{agent_model_default}}"`, of an executor: none.
 If the file cannot be read, print
@@ -89,7 +93,7 @@ and use that model, no effort.
 
 Check whether `.unikit/config.yaml` already exists. The dispatch below asks nothing itself and parses **no arguments**; the modes it selects ask their own questions, and the menu of the returning-project branch, which lives in its own file, is the one that asks which of them to run. The one thing the dispatch reads besides the file is the **intent** of the prompt, and only to select the mode below: classifying intent picks a branch and never a value, so item 2 of `## Execution Contract` holds literally.
 
-- **If it exists** — Read it. Treat its values as the source of truth for `language.*`, `git.*`, `workflow.*`. Mark Steps 1 / 2 / 3 as "merge mode": prefer existing values, prompt only when a critical field is missing or empty.
+- **If it exists** — read the `language`, `git` and `workflow` sections with `unikit-ai config get <section> --project --json` (**Config reads.**; never the global file) and treat them as the source of truth for `language.*`, `git.*`, `workflow.*`. Mark Steps 1 / 2 / 3 as "merge mode": prefer existing values, prompt only when a critical field is missing or empty.
 - **If it does not exist** — set "bootstrap mode": Steps 1 / 2 / 3 will collect values from the user / git and write a fresh `config.yaml`.
 
 <!-- unikit:extension-point:bootstrap -->

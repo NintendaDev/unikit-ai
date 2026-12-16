@@ -25,6 +25,8 @@ allowed-tools:
   - Bash(wc *)
   - Bash(date *)
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: false
 user-invocable: true
 metadata:
@@ -48,6 +50,8 @@ and `events:` entries and re-renders the `## Flow Map [gen]` / `## Funnel [gen]`
 blocks in `GAME.md` — there is **no add-flow in `unikit-gd-spec`**. It never authors
 a system, never edits the `GAME.md` one-pager content, and never adds a system to the
 roster — those are `unikit-gd-system` and `unikit-gd-spec`.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 

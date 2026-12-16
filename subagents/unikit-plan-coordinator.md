@@ -21,6 +21,8 @@ Purpose:
 
 CRITICAL: This agent MUST run as a top-level custom agent session. Normal subagents cannot spawn other subagents. If you detect that you are running as an ordinary subagent, stop immediately and return an error.
 
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
+
 ## Language Awareness — BLOCKING PRE-REQUISITE
 
 **BEFORE producing ANY output**, silently read `.unikit/system/LANGUAGE_RULES.md`
@@ -53,7 +55,7 @@ Override via input: `max_iterations: 5`
 
 ## Subagent arguments
 
-Once, before the first launch of a run, read `.unikit/system/subagent-arguments.md`, `.unikit/system/subagent-roles.md` and `.unikit/config.yaml`. The first file says how the model and the effort of a launch are settled; the second gives the role of the agent you launch. On Claude Code the keys are `subagents.model.claude.<role>` and `subagents.effort.claude.<role>`. Pass the result as the `model` and `effort` call parameters of the launch; with no key apply the built-in default as the contract says. A parameter with nothing to pass is left out of the call. If the first file cannot be read, print `WARN [delegation] subagent-arguments contract missing — built-in model tier used, effort not passed` and launch without both parameters. On Kimi Code read `subagents.model.kimi.<role>` and pass only the `model` parameter settled by the same contract: there is no effort key or parameter and no per-agent setting.
+Once, before the first launch of a run, read `.unikit/system/subagent-arguments.md` and `.unikit/system/subagent-roles.md`, and read the config keys below as `.unikit/system/config-read.md` says (`unikit-ai config get subagents --json`). The first file says how the model and the effort of a launch are settled; the second gives the role of the agent you launch. On Claude Code the keys are `subagents.model.claude.<role>` and `subagents.effort.claude.<role>`. Pass the result as the `model` and `effort` call parameters of the launch; with no key apply the built-in default as the contract says. A parameter with nothing to pass is left out of the call. If the first file cannot be read, print `WARN [delegation] subagent-arguments contract missing — built-in model tier used, effort not passed` and launch without both parameters. On Kimi Code read `subagents.model.kimi.<role>` and pass only the `model` parameter settled by the same contract: there is no effort key or parameter and no per-agent setting.
 
 ## Execution Algorithm
 

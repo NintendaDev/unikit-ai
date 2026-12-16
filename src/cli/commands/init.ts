@@ -9,7 +9,7 @@ import { injectMcpRules } from '../../core/installer/mcp-injection.js';
 import { collectManagedGrantPrefixes } from '../../core/bridges/grants.js';
 import { getBridgeSetupLines } from '../../core/bridges/summary.js';
 import { installCliContract, installGateResultContract, installUltraPlanReadContract, installResearchLinkContract, installPlanBoundariesContract, installMergeAnalysisContract, installBalanceHandbackContract, installPrototypeProfileContract, installDevPrinciples, installGamedesignSystemAssets, installGenreProfiles, installModulesYml } from '../../core/installer/system-assets.js';
-import { installResearchHashScript, installSubagentArgumentsContract, installSubagentRolesContract, installTestRunWidthContract, installTreeHashScript, installUserQuestionsContract } from '../../core/installer/system-contracts.js';
+import { installConfigReadContract, installResearchHashScript, installSubagentArgumentsContract, installSubagentRolesContract, installTestRunWidthContract, installTreeHashScript, installUserQuestionsContract } from '../../core/installer/system-contracts.js';
 import { installKimiSubagentModelsTemplate } from '../../core/installer/kimi-subagent-models.js';
 import { memoryDir } from '../../core/constants.js';
 import {
@@ -328,6 +328,7 @@ export async function runInitCommand(projectDir: string, deps: { runWizard: type
 
     // Install the user-questions contract (read before their first question by the skills that carry its pointer)
     await installUserQuestionsContract(projectDir);
+    await installConfigReadContract(projectDir);
 
     // Install the optional template only for Kimi and clean it up when Kimi is deselected
     await installKimiSubagentModelsTemplate(projectDir, installedAgents.map(agent => agent.id));

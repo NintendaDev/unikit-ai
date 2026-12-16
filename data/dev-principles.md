@@ -170,8 +170,8 @@ A file that is absent is skipped: its reader prints one line and keeps every rig
 5. Consider cross-platform deployment and optimize for various hardware
 6. NEVER write inline comments in code
 7. ALWAYS update documentation after editing methods
-8. When you add a `// TODO:` comment in code, also run `/unikit-todo` with the TODO description translated to the language from `.unikit/config.yaml` (`language.artifacts`). The TODO comment in code stays in English (code convention), but the task description is written in the project's configured language
-9. Respond in the configured language — use `language.ui` from `.unikit/config.yaml` (default: English)
+8. When you add a `// TODO:` comment in code, also run `/unikit-todo` with the TODO description translated to the language of `language.artifacts` (read it as `.unikit/system/config-read.md` says). The TODO comment in code stays in English (code convention), but the task description is written in the project's configured language
+9. Respond in the configured language — read `language.ui` as `.unikit/system/config-read.md` says (default: English)
 
 ---
 

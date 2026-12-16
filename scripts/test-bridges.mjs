@@ -2010,6 +2010,9 @@ await group('UREF-4', async () => {
 
 const ROUTE_FORMAT = `${BRIDGE_ROUTE_SKILL}/references/format.md`;
 const ROUTING_FILE_PATH = '.unikit/bridge-routing.md';
+// Every skill reads its settings with `unikit-ai config get` (the **Config reads.** pointer, CFR-2): the one shell it may run.
+const CONFIG_GET_BASH_GRANT = 'Bash(unikit-ai config get *)';
+const CONFIG_GET_POWERSHELL_GRANT = 'PowerShell(unikit-ai config get *)';
 
 await group('BRT-1', async () => {
     const violations = [];
@@ -2017,7 +2020,7 @@ await group('BRT-1', async () => {
     const { name, description, tools, text } = skillFrontmatter(`${BRIDGE_ROUTE_SKILL}/SKILL.md`);
     scanned++; if (name !== 'unikit-bridge-route') violations.push(`name is "${name}"`);
     scanned++; if (Buffer.byteLength(description) > MAX_DESCRIPTION_BYTES || !/^[\x00-\x7f]+$/.test(description)) violations.push('description too long or not ASCII');
-    scanned++; if ([...tools].sort().join('|') !== ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'AskUserQuestion'].sort().join('|')) violations.push(`allowed-tools differ (no shell, no subagent, no skill): ${tools.join(', ')}`);
+    scanned++; if ([...tools].sort().join('|') !== ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'AskUserQuestion', CONFIG_GET_BASH_GRANT, CONFIG_GET_POWERSHELL_GRANT].sort().join('|')) violations.push(`allowed-tools differ (no shell beyond the config read, no subagent, no skill): ${tools.join(', ')}`);
     const pointers = text.split('\n').filter((line) => line.startsWith('**User questions.**'));
     scanned++; if (pointers.length !== 1 || text.indexOf(pointers[0]) > text.indexOf('\n## ')) violations.push('the user-questions pointer must be one line above the first "## " heading');
     scanned++; if (Buffer.byteLength(text) > SKILL_BYTE_CEILINGS[BRIDGE_ROUTE_SKILL]) violations.push(`SKILL.md is ${Buffer.byteLength(text)} bytes, above ${SKILL_BYTE_CEILINGS[BRIDGE_ROUTE_SKILL]}`);

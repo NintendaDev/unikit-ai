@@ -3,7 +3,7 @@
 // Same shape as the wrappers there: a flat copy from `data/` into `.unikit/system/` with NO
 // substitution, NOT hash-tracked — every init/update rewrites it. The next flat contract goes here too.
 
-import { RESEARCH_HASH_FILE, SUBAGENT_ARGUMENTS_FILE, SUBAGENT_ROLES_FILE, TEST_RUN_WIDTH_FILE, TREE_HASH_FILE, USER_QUESTIONS_FILE } from '../constants.js';
+import { CONFIG_READ_FILE, RESEARCH_HASH_FILE, SUBAGENT_ARGUMENTS_FILE, SUBAGENT_ROLES_FILE, TEST_RUN_WIDTH_FILE, TREE_HASH_FILE, USER_QUESTIONS_FILE } from '../constants.js';
 import { installFlatSystemAsset } from './shared.js';
 
 /**
@@ -37,6 +37,17 @@ export async function installSubagentRolesContract(projectDir: string): Promise<
  */
 export async function installUserQuestionsContract(projectDir: string): Promise<void> {
   await installFlatSystemAsset(projectDir, USER_QUESTIONS_FILE, 'installUserQuestionsContract');
+}
+
+/**
+ * The config-read contract — a flat copy from `data/config-read.md`, NO substitution, NOT hash-tracked.
+ * How a skill reads a setting: `unikit-ai config get <key> --json`, which applies the project file over the global
+ * one, and the one fallback when the command cannot run. A system asset because every skill and both coordinators
+ * read settings by the same rule, and a copy per skill would drift. The installer itself never reads
+ * `.unikit/config.yaml`.
+ */
+export async function installConfigReadContract(projectDir: string): Promise<void> {
+  await installFlatSystemAsset(projectDir, CONFIG_READ_FILE, 'installConfigReadContract');
 }
 
 /**

@@ -24,12 +24,16 @@ allowed-tools:
   - Bash(mv *)
   - Bash(mkdir *)
   - Bash(date *)
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: false
 ---
 
 # Plan and Research Archive
 
 Move finished folder plans out of `.unikit/code/plans/` into `.unikit/code/archive/plans/`, and code researches out of `.unikit/code/researches/` into `.unikit/code/archive/researches/`. Plan lookup in `/unikit-implement`, `/unikit-verify` and `/unikit-improve`, the plan lists and the "latest plan" choice walk `.unikit/code/plans/*/` and nothing else, so an archived plan simply stops being offered — there is no index to update. Researches have two compact catalogs: active and archived. A successful move/restore batch rebuilds both indexes and optional summary caches once; linked reads and requested history use the shared index-first contract. Nothing is deleted and nothing is committed.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -51,7 +55,7 @@ Skill-specific rule:
 **First, announce the mode** (Step 1 → **Announce the mode first**): the argument alone decides it, and its announcement is the run's first output — before these reads.
 
 1. Read `.unikit/skill-context/unikit-archive/SKILL.md` if it exists — project-level overrides; on conflict the skill-context wins.
-2. Read `git.enabled` from `.unikit/config.yaml`. A missing file or key counts as enabled.
+2. Read `git.enabled` (**Config reads.**). An unset key counts as enabled.
 3. Get today's date: `date +%Y-%m-%d`.
 
 <!-- unikit:extension-point:bootstrap -->
@@ -125,5 +129,5 @@ The closing line `Nothing was committed. Commit the move with /unikit-commit.` i
 ## Artifact Ownership
 
 - **Owns:** `.unikit/code/archive/plans/`, `.unikit/code/archive/researches/`.
-- **Reads:** `.unikit/code/plans/*/`, `.unikit/code/researches/*/`, `.unikit/bridge-notes/*.md` and its parked `archive/` copies, `.unikit/config.yaml`.
+- **Reads:** `.unikit/code/plans/*/`, `.unikit/code/researches/*/`, `.unikit/bridge-notes/*.md` and its parked `archive/` copies, the project settings (`git.enabled`, **Config reads.**).
 - **Modifies:** the `Archived:` line of a moved plan's task file and of a moved research's `RESEARCH.md`; active and archive `INDEX.md` — whole-rendered, never edited by hand. Other manifest content stays unchanged.

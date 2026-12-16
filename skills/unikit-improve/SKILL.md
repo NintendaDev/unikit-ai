@@ -23,6 +23,8 @@ allowed-tools:
   - Agent
   - AskUserQuestion
   - Skill
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 metadata:
   author: unikit
   version: "2.5"
@@ -32,6 +34,8 @@ metadata:
 # {{engine_name}} Improve - Feature Plan Refinement
 
 Refine an existing feature plan by re-analyzing it against the codebase. Finds gaps, missing tasks, wrong assumptions, architectural issues, and enhances plan quality.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -48,7 +52,7 @@ Do not announce, confirm, or mention the language setting.
 ## Subagent launches
 
 **Subagent arguments.** Before the first subagent you launch, read `.unikit/system/subagent-arguments.md`
-and `.unikit/config.yaml` once and settle the model and effort of every launch as that file says.
+once and settle the model and effort of every launch as that file says.
 Keys: `subagents.model.{{agent_id}}.<role>`, `subagents.effort.{{agent_id}}.<role>`;
 built-in model of a reader and a validator: `"{{agent_model_default}}"`, of an executor: none.
 If the file cannot be read, print
@@ -837,7 +841,7 @@ Suggest the user to free up context space if needed: `/clear` (full reset) or `/
 5. **User approves first** — never apply changes without user confirmation
 6. **Keep the plan internally consistent** — after improvements, `### INTERFACES`, `### FILES` and `### EDITOR TARGETS` must match the tasks in `## Checklist`. In fast and full those subsections sit in the manifest and the check runs inside that one file. In an ultra bundle they live in the phase file of the task that owns them, and what is reconciled is the manifest's checklist against those `## Task N.M:` sections — the rule is unchanged, only its reach is wider
 7. **Agent-based delegation** — follow the rules in the **Code Analysis Rules** section; single source of truth for what to delegate vs. do inline
-8. **Respond in the configured language** — use `language.ui` from `.unikit/config.yaml` (default: English)
+8. **Respond in the configured language** — use `language.ui` (**Config reads.**; default: English)
 
 ## Examples
 

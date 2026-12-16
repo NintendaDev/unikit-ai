@@ -42,7 +42,7 @@ Based on choice:
   ```
 
   Where `<base_branch>` is resolved from: `--base` flag > `git.base_branch` from config > fallback `main`.
-  Where `<git.branch_prefix>` defaults to `feature/` if not set in `.unikit/config.yaml`.
+  Where `<git.branch_prefix>` defaults to `feature/` when the key is unset (**Config reads.**).
 
   The branch name and the plan folder name are now **the same string**:
   branch `<git.branch_prefix><feature-name>`, folder `plans/<feature-name>/`. Folders
@@ -104,8 +104,8 @@ Based on choice:
 
 #### Test run placement (`Test checkpoints`)
 
-**There is no question here.** The value is project policy: read it from `.unikit/config.yaml`
-→ `testing.plan.checkpoints.full`. Asking it on every plan is the same noise already removed
+**There is no question here.** The value is project policy: read
+`testing.plan.checkpoints.full` (**Config reads.**). Asking it on every plan is the same noise already removed
 from the editor mode.
 
 1. `Testing: no` → the `Test checkpoints:` line is not written at all. Do not go further
@@ -131,7 +131,7 @@ planner that recorded it into the plan would make the executor's decision irreve
 
 #### PR checkpoints (`PR checkpoints`)
 
-**There is no question here.** Read `.unikit/config.yaml` → `git.pull_requests.checkpoints`.
+**There is no question here.** Read `git.pull_requests.checkpoints` (**Config reads.**).
 
 1. Key or file missing, or `false` → `pr_checkpoints = false`, silently.
 2. A value that is not a boolean → `pr_checkpoints = false`, and one line:

@@ -8,11 +8,15 @@ allowed-tools:
   - Glob
   - Grep
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 ---
 
 # {{engine_name}} Commit Generator
 
 Generate commit messages following the [Conventional Commits](https://www.conventionalcommits.org/) specification, with {{engine_name}}-specific safety checks.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -127,7 +131,7 @@ No narration between commands, and **no mention of a setting that merely did its
    **Subject** — `<type>(<scope>): <subject>`
    - The subject names what changed for the game or the team — a capability, a behaviour, a fix — not the class, method or file that changed. The technical area goes into `scope`.
    - Under 72 characters, imperative mood ("add", not "added"), no capital letter after the type, no period at the end.
-   - The `type(scope):` prefix is always in English; the subject and the body are written in the language set by `language.artifacts` in `.unikit/config.yaml`.
+   - The `type(scope):` prefix is always in English; the subject and the body are written in the language set by `language.artifacts` (**Config reads.**).
 
    **Body** — only when the subject cannot carry the point. A small change is a subject and nothing else.
    - One to four bullets, or one short paragraph. Each point: what changed → before and now, when there was a "before" → what it gives the game or the team → the honest limit ("only one enemy uses it so far").
@@ -236,7 +240,7 @@ When invoked:
 7. Execute `git commit` with the confirmed message
 8. **Post-commit push handling** — the first case that holds decides:
    1. **`## Auto mode`, or the token `no-push`** → no push is offered, and not a word is said about it.
-   2. **`git.skip_push_after_commit = true` in `.unikit/config.yaml`**:
+   2. **`git.skip_push_after_commit = true`** (**Config reads.**):
       - Skip push prompt entirely
       - End workflow after successful local commit — silently: the result line is the last thing said, with no word about the setting
    3. **The branch's plan carries at least one `PR checkpoint:` line** → read `{{skills_dir}}/{{self_name}}/references/push-boundary.md` now, once, and follow it — it replaces case 4. The branch's plan is the one Workflow step 4 (Plan Linkage) linked; when it linked none, the folder found by the branch-match rule of `/unikit-implement` Step 0.1 (the three name formats). The check is `grep -c 'PR checkpoint:'` over its manifest.
@@ -317,4 +321,4 @@ A split needs an existing commit to split against: when `git rev-parse --verify 
 - Review large diffs carefully before committing
 - Treat `.unikit/ARCHITECTURE.md` as read-only context
 - NEVER add `Co-Authored-By` or any other trailer attributing authorship to the AI. Commits must not contain AI co-author lines
-- Conventional Commits prefix (`type(scope):`) is always in English; the subject and body text use the language from `.unikit/config.yaml` (`language.artifacts`)
+- Conventional Commits prefix (`type(scope):`) is always in English; the subject and body text use the language of `language.artifacts` (**Config reads.**)

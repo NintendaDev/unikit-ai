@@ -17,7 +17,7 @@ and `### PR checkpoint task grammar`. Every command below is plain `git`.
 
 The first hit wins:
 
-1. `git.base_branch` from `.unikit/config.yaml`, when it is set and not empty — silently.
+1. `git.base_branch`, read as `.unikit/system/config-read.md` says, when it is set and not empty — silently.
 2. Otherwise `git symbolic-ref refs/remotes/origin/HEAD`, with the `refs/remotes/origin/` prefix
    removed.
 3. Otherwise `master` when `origin/master` exists, else `main`.

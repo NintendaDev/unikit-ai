@@ -9,11 +9,15 @@ allowed-tools:
   - Glob
   - Grep
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 ---
 
 # UniKit TODO — Task List Manager
 
 Manage a lightweight TODO checklist stored in `.unikit/TODO.md`.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -86,7 +90,7 @@ The user provided a task description. Your job is to refine it into a concise, a
 3. Read the task entry template from `{{skills_dir}}/{{self_name}}/assets/task-entry-template.md`
 4. Fill in the template:
    - `{{date}}` → current date in `YYYY-MM-DD` format
-   - `{{description}}` → the refined task description (written in the language from `.unikit/config.yaml`, `language.artifacts`)
+   - `{{description}}` → the refined task description (written in the language of `language.artifacts`, **Config reads.**)
 5. Append the entry to the end of the TODO file (before any closing markers if present)
 6. Confirm to the user what was added
 

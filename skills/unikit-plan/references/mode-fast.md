@@ -38,8 +38,8 @@ Fast mode always uses `Docs: no` in Settings (documentation checkpoint is a full
 
 #### Test run placement (`Test checkpoints`)
 
-**There is no question here.** The value is project policy: read it from `.unikit/config.yaml`
-→ `testing.plan.checkpoints.fast`. Asking it on every plan is the same noise already removed
+**There is no question here.** The value is project policy: read
+`testing.plan.checkpoints.fast` (**Config reads.**). Asking it on every plan is the same noise already removed
 from the editor mode.
 
 1. `Testing: no` → the `Test checkpoints:` line is not written at all. Do not go further

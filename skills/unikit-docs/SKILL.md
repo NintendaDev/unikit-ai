@@ -20,6 +20,8 @@ allowed-tools:
   - Bash(mkdir,ls)
   - AskUserQuestion
   - Agent
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: false
 user-invocable: true
 metadata:
@@ -31,6 +33,8 @@ metadata:
 # Docs — Project Documentation Generator
 
 Generate, maintain, and improve documentation for game projects following a landing-page README + detailed docs/ structure.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -56,7 +60,7 @@ Do not announce, confirm, or mention the language setting.
 ## Subagent launches
 
 **Subagent arguments.** Before the first subagent you launch, read `.unikit/system/subagent-arguments.md`
-and `.unikit/config.yaml` once and settle the model and effort of every launch as that file says.
+once and settle the model and effort of every launch as that file says.
 Keys: `subagents.model.{{agent_id}}.<role>`, `subagents.effort.{{agent_id}}.<role>`;
 built-in model of a reader and a validator: `"{{agent_model_default}}"`, of an executor: none.
 If the file cannot be read, print
@@ -87,7 +91,7 @@ the alias and never carry a type or a model argument of their own.
 
 ### Step 0: Load Project Context
 
-1. Read `.unikit/config.yaml` — extract `language.ui` and `language.artifacts` (all subsequent output uses these language settings)
+1. Read the `language` section (**Config reads.**) — `language.ui` and `language.artifacts` (all subsequent output uses these language settings)
 2. Read `.unikit/DESCRIPTION.md` (if exists) — project overview, tech stack
 3. Read `.unikit/ARCHITECTURE.md` (if exists) — architecture decisions, module structure. **Architecture topics:** read the root and every topic file listed under its `## Topics`; a missing file → `WARN [architecture] topic file missing: .unikit/architecture/<slug>.md`, continue.
 4. Read `.unikit/skill-context/unikit-docs/SKILL.md` — **MANDATORY if exists.** Project-specific overrides. Skill-context rules win over general rules on conflict.
@@ -476,7 +480,7 @@ For comprehensive checklists (Technical, {{engine_name}}-Specific, "New User Eye
 Key areas to verify:
 - **Technical accuracy** — file paths, class names, framework versions, assembly references match reality
 - **Readability** — prev/next navigation, "See Also" sections, proper table formatting, no placeholders
-- **Language** — all prose in project language from `.unikit/config.yaml` (`language.artifacts`); code identifiers and file names in English
+- **Language** — all prose in the project language (`language.artifacts`, **Config reads.**); code identifiers and file names in English
 - **Standards compliance** — gaps detected per checklist auto-fix table
 
 Fix issues before presenting result to the user.
@@ -539,7 +543,7 @@ Suggest the user to free up context space if needed: `/clear` (full reset) or `/
 2. **Always ask before changes** to existing documentation — show the plan first.
 3. **Never delete content** without moving it somewhere else first.
 4. **Detect real project info** — don't invent features; read actual files.
-5. **Use project language** from `.unikit/config.yaml` (`language.artifacts`) for all prose, headings, navigation, descriptions, and user-facing messages. File names, code identifiers, and framework names stay in English.
+5. **Use project language** (`language.artifacts`, **Config reads.**) for all prose, headings, navigation, descriptions, and user-facing messages. File names, code identifiers, and framework names stay in English.
 6. **Preserve existing content** — badges, logos, custom sections in README.
 7. **Ownership boundary** — this skill owns `README.md`, the **top-level** `docs/*.md` (the non-design pages), `docs-html/*`, `.unikit/docs-config.json`, and the Documentation section in `AGENTS.md`. It does NOT own `docs/design/**` (the game-design GDD render, owned by `/unikit-gd-docs`), `.unikit/ARCHITECTURE.md`, `.unikit/RULES.md`, or `.unikit/DESCRIPTION.md`.
 8. **Don't duplicate .unikit/ content** — if `ARCHITECTURE.md` (the root and its topic files) or `DESCRIPTION.md` exist in `.unikit/`, use them as source material and enrich, don't copy verbatim.

@@ -10,7 +10,7 @@ import {
   type SubagentUpdateEntry,
 } from '../../core/installer/subagents.js';
 import { installCliContract, installGateResultContract, installUltraPlanReadContract, installResearchLinkContract, installPlanBoundariesContract, installMergeAnalysisContract, installBalanceHandbackContract, installPrototypeProfileContract, installDevPrinciples, installGamedesignSystemAssets, installGenreProfiles, installModulesYml } from '../../core/installer/system-assets.js';
-import { installResearchHashScript, installSubagentArgumentsContract, installSubagentRolesContract, installTestRunWidthContract, installTreeHashScript, installUserQuestionsContract } from '../../core/installer/system-contracts.js';
+import { installConfigReadContract, installResearchHashScript, installSubagentArgumentsContract, installSubagentRolesContract, installTestRunWidthContract, installTreeHashScript, installUserQuestionsContract } from '../../core/installer/system-contracts.js';
 import { installKimiSubagentModelsTemplate } from '../../core/installer/kimi-subagent-models.js';
 import { injectMcpRules } from '../../core/installer/mcp-injection.js';
 import { collectManagedGrantPrefixes } from '../../core/bridges/grants.js';
@@ -336,6 +336,7 @@ export async function runUpdateCommand(projectDir: string, options: UpdateComman
 
     // Refresh the user-questions contract (read before their first question by the skills that carry its pointer)
     await installUserQuestionsContract(projectDir);
+    await installConfigReadContract(projectDir);
 
     // Refresh the optional template only for Kimi and clean it up when Kimi is deselected
     await installKimiSubagentModelsTemplate(projectDir, config.agents.map(agent => agent.id));

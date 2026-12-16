@@ -4,18 +4,18 @@ This file defines how skills and agents handle language settings. It is the sing
 
 ## Reading the language setting
 
-At the start of execution, silently `Read .unikit/config.yaml` (if it exists) and extract:
+At the start of execution, silently read the `language` section with `unikit-ai config get language --json` as `.unikit/system/config-read.md` says, and extract:
 
 - `language.ui` — language for interactive communication (prompts, questions, explanations)
 - `language.artifacts` — language for generated files (plans, specs, documentation, reports)
 - `language.rules` — language for knowledge base rule files (everything under `.unikit/memory/`, `.unikit/RULES.md`, skill-context rules). **Default: `en`.** Intentionally decoupled from `ui` / `artifacts`.
 - `language.technical_terms` — how to handle technical terms (`keep` or `translate`)
 
-If `.unikit/config.yaml` doesn't exist or is unreadable, fall back to defaults: `en` for `language.ui`, `language.artifacts`, and `language.rules`; `keep` for `language.technical_terms`.
+If the section or a key in it is unset, or the command cannot run and `.unikit/config.yaml` is missing, fall back to defaults: `en` for `language.ui`, `language.artifacts`, and `language.rules`; `keep` for `language.technical_terms`.
 
 Do NOT announce, report, or print the detected language — just use it.
 
-**`language.rules` is read-only from the skill's perspective.** Skills never write to this key, never prompt the user for it, and never suggest changing it. It changes only when the user manually edits `.unikit/config.yaml`. This is deliberate — rule files must stay in a stable language to avoid cross-agent prompt drift, and automatic re-localization would silently invalidate existing rule content.
+**`language.rules` is read-only from the skill's perspective.** Skills never write to this key, never prompt the user for it, and never suggest changing it. It changes only when a person changes the setting — by editing `.unikit/config.yaml`, or with `unikit-ai config set` / `unikit-ai config edit`. This is deliberate — rule files must stay in a stable language to avoid cross-agent prompt drift, and automatic re-localization would silently invalidate existing rule content.
 
 ## The setting holds for the whole session
 
@@ -60,7 +60,7 @@ All user-facing output uses the configured language unless explicitly listed in 
 
 The language of knowledge base rules — everything under `.unikit/memory/` (core/, stack/, references/), `.unikit/memory/code/RULES_INDEX.md`, `.unikit/RULES.md` with its topic files in `.unikit/rules/`, and skill-context rules — is controlled by **`language.rules`** in `.unikit/config.yaml` (default: `en`).
 
-When generating or editing rule files (Branch A / B / C of `/unikit-memory`, Step 9.2 / 9.7 / 9.8 of `/unikit`, or any other rule-writing code path), write rule prose, section headings, explanations, examples, and comments in the language specified by `language.rules`. If the key is missing, the key is unreadable, or `.unikit/config.yaml` does not exist — use English.
+When generating or editing rule files (Branch A / B / C of `/unikit-memory`, Step 9.2 / 9.7 / 9.8 of `/unikit`, or any other rule-writing code path), write rule prose, section headings, explanations, examples, and comments in the language specified by `language.rules`. If the key is unset, or the command cannot run and `.unikit/config.yaml` does not exist — use English.
 
 This three-axis separation is deliberate:
 - `language.ui` → how the agent talks to the user
