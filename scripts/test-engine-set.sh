@@ -1,5 +1,5 @@
 #!/bin/bash
-# Smoke tests: `unikit-ai engine set <id> [--bridges <ids>|none]` (DEC-007, DEC-021) — ENS-1…ENS-10.
+# Smoke tests: `unikit-ai engine set <id> [--bridges <ids>|none]` (DEC-007, DEC-021) — ENS-1…ENS-11.
 #
 # Scope:
 #   - argument and project errors: unknown engine (3), outside a project (1), the same engine (0),
@@ -84,8 +84,9 @@ STACK="$P/.unikit/memory/code/stack"
 if grep -qF 'schema2-valid unity fixture' "$CORE/code-style.md" \
     && [[ -f "$STACK/sample-stack-rule.md" && -f "$STACK/references/sample-stack-rule-quickref.md" ]] \
     && grep -qF '"unity-biome-mcp"' "$P/.mcp.json" \
+    && grep -qF 'unity-biome-mcp' "$P/.unikit/system/engine-bridges/BRIDGES.md" \
     && [[ -f "$P/.claude/skills/promo/templates/Rec.cs" ]]; then
-    pass "setup: unity rules, Biome entry and the extension skill are in place"
+    pass "setup: unity rules, Biome entry, BRIDGES.md and the extension skill are in place"
 else
     fail "setup: the base project is not in the expected state"
     cat "$TMPDIR/setup-update.log" "$TMPDIR/setup-rules.log" "$TMPDIR/setup-ext.log" 2>/dev/null | tail -40
@@ -94,6 +95,7 @@ fi
 P7=$(copy_state "$P" ens7)
 P8=$(copy_state "$P" ens8)
 P10=$(copy_state "$P" ens10)
+P11=$(copy_state "$P" ens11)
 
 # ENS-1 — unknown engine
 SHA1=$(sha_of "$P/.unikit.json")
@@ -123,11 +125,11 @@ assert_stdout_contains "$TMPDIR/ens5.log" 'Engine: unity → godot.' "ENS-5 summ
 [[ "$(json_get "$P/.unikit.json" 'c.engineBridges.selected')" == "{}" ]] && pass "ENS-5 no bridge selected" || fail "ENS-5 no bridge selected"
 if grep -qF '"unity-biome-mcp"' "$P/.mcp.json"; then fail "ENS-5 the Biome entry left .mcp.json"; else pass "ENS-5 the Biome entry left .mcp.json"; fi
 assert_stdout_contains "$P/.claude/skills/unikit-plan/references/ENGINE_RULES.md" 'Engine Rules: Godot' "ENS-5 unikit-plan ENGINE_RULES.md is the Godot one"
-if grep -qE 'unity-biome-mcp|unity-cli' "$P/.unikit/system/engine-bridges/BRIDGES.md" 2>/dev/null; then
-    fail "ENS-5 BRIDGES.md has no unity bridge"
-else
-    pass "ENS-5 BRIDGES.md has no unity bridge"
-fi
+# Without a selected bridge the installer writes no BRIDGES.md and deletes the previous one as an
+# orphan; a grep over the missing file would pass whatever it held, so the check is on the file itself.
+[[ ! -e "$P/.unikit/system/engine-bridges/BRIDGES.md" ]] \
+    && pass "ENS-5 the unity BRIDGES.md is gone (no bridge selected)" \
+    || fail "ENS-5 the unity BRIDGES.md is gone (no bridge selected)"
 if [[ ! -f "$P/.unikit/bridge-notes/unity-biome-mcp.md" && -f "$P/.unikit/bridge-notes/archive/unity-biome-mcp.md" ]]; then
     pass "ENS-5 the Biome notes moved to the archive"
 else
@@ -165,5 +167,20 @@ assert_cmd_exit 0 "ENS-10 --bridges fennara-godot-mcp" "$TMPDIR/ens10b.log" -- r
     && pass "ENS-10 fennara selected" || fail "ENS-10 fennara selected: $(json_get "$P10/.unikit.json" 'c.engineBridges.selected')"
 assert_stdout_contains "$P10/.mcp.json" '"fennara"' "ENS-10 the fennara entry is in .mcp.json"
 if grep -qF '"unity-biome-mcp"' "$P10/.mcp.json"; then fail "ENS-10 the Biome entry left .mcp.json"; else pass "ENS-10 the Biome entry left .mcp.json"; fi
+# A bridge is selected, so BRIDGES.md exists: it names the new bridge and no bridge of the old engine.
+B10="$P10/.unikit/system/engine-bridges/BRIDGES.md"
+if [[ -f "$B10" ]] && grep -qF 'fennara-godot-mcp' "$B10" && ! grep -qE 'unity-biome-mcp|unity-cli' "$B10"; then
+    pass "ENS-10 BRIDGES.md names fennara and no unity bridge"
+else
+    fail "ENS-10 BRIDGES.md names fennara and no unity bridge"
+fi
+
+# ENS-11 — a rule the user deleted stays deleted: the switch does not fetch it, the update pass drops its entry
+grep -qF '"name": "code-style"' "$P11/.unikit.json" \
+    && pass "ENS-11 precondition: the entry is in .unikit.json" || fail "ENS-11 precondition: the entry is in .unikit.json"
+rm "$P11/.unikit/memory/code/core/code-style.md"
+assert_cmd_exit 0 "ENS-11 engine set with a deleted rule" "$TMPDIR/ens11.log" -- run_cli "$P11" engine set godot --bridges none
+[[ ! -e "$P11/.unikit/memory/code/core/code-style.md" ]] && pass "ENS-11 the deleted rule does not come back" || fail "ENS-11 the deleted rule does not come back"
+if grep -qF '"name": "code-style"' "$P11/.unikit.json"; then fail "ENS-11 its entry left .unikit.json"; else pass "ENS-11 its entry left .unikit.json"; fi
 
 print_summary_and_exit "engine set Smoke Tests"

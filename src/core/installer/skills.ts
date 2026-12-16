@@ -19,11 +19,13 @@ import { buildTemplateVars, buildEngineVars, processTemplate, processSkillTempla
 import type { TemplateVars } from '../template.js';
 import { SKILL_FILE, REFERENCES_DIR_NAME, DEFAULT_ENGINE_ID } from '../constants.js';
 import { renamedTo } from '../skill-renames.js';
-import { logInfo } from '../../utils/log.js';
+import { logInfo, logWarn } from '../../utils/log.js';
 import { loadSourceForAgent, warnActionFailed, isMarkdownFile } from './shared.js';
 import { resolveSkillPaths, hashInstalledSkill, computeSourceHashWithTemplate } from './hashing.js';
 import { writeSkillTree } from './skill-tree.js';
 import { applyEngineFilter } from '../engine-filter.js';
+import { skillDirNameError } from '../skill-dir-name.js';
+import { SKILL_DIR_NAME_LOG_COMPONENT } from '../constants-skill-dir.js';
 
 // --- Types ---
 
@@ -167,6 +169,11 @@ export async function installSkillWithTransformer(
   mcpBridgeCode?: string | null,
   options: { engineFallbackDir?: string } = {},
 ): Promise<void> {
+  // Before any disk access: the install empties `<skillsDir>/<skillName>`, and a name that is not one
+  // folder name would empty the skills folder or the agent's config folder instead (skill-dir-name.ts).
+  const nameError = skillDirNameError(skillName);
+  if (nameError) throw new Error(nameError);
+
   const transformer = getTransformer(agentId);
   const skillMdPath = path.join(sourceSkillDir, SKILL_FILE);
   const loaded = await loadSourceForAgent(skillMdPath, agentId);
@@ -266,6 +273,12 @@ export async function removeSkillsByName(
   const removed: string[] = [];
 
   for (const skillName of skillNames) {
+    // The names can come from `.unikit.json` (`replacedSkills`), which no manifest check covers.
+    const nameError = skillDirNameError(skillName);
+    if (nameError) {
+      logWarn(SKILL_DIR_NAME_LOG_COMPONENT, nameError);
+      continue;
+    }
     try {
       const result = transformer.transform(skillName, '');
       if (result.flat) {

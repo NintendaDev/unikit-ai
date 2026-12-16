@@ -1,11 +1,13 @@
 // Engine files of a skill (ADR-0001): unit tests of the overlay plan (EF-u1…EF-u11), the clean skill
-// install with the overlay (EF-i1…EF-i5) and the guards over the engine files of the base skills
+// install with the overlay (EF-i1…EF-i5), the guard on the skill folder name (EF-i6, EF-i7), an
+// unreadable planned file (EF-i8) and the guards over the engine files of the base skills
 // (EF-1…EF-4, EB-1). Consumed from scripts/test-skills.sh Part 7f12. Imports the compiled build.
 // Package skills are read, never edited: suites run in parallel and no suite edits a tracked file.
 
 import path from 'path';
 import os from 'os';
 import fs from 'fs/promises';
+import fsSync from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -329,6 +331,75 @@ async function runInstallCases() {
             assertTrue('EF-i5 ENGINE_RULES.md from the base on unity', text.startsWith(firstLine) && text.includes('Unity'), text.slice(0, 200));
             assertTrue('EF-i5 own reference kept', await exists(path.join(project, claude.skillsDir, 'unikit-plan', 'references', 'notes.md')));
         }
+    }
+
+    // EF-i6 / EF-i7 a skill folder name that is not one folder name is refused before anything is
+    // removed: the install empties `<skillsDir>/<name>` first (DEC-009), and `""` / `"."` name the
+    // skills folder itself, `".."` the agent's config folder (with settings.json in it).
+    const badNames = ['', '.', '..', '../x', 'a/b', 'a\\b'];
+    const guarded = await tmpDir('guard');
+    const settingsFile = path.join(guarded, claude.configDir, 'settings.json');
+    const siblingSkill = path.join(guarded, claude.skillsDir, 'unikit-implement', 'SKILL.md');
+    const seedGuarded = async () => {
+        await fs.mkdir(path.dirname(siblingSkill), { recursive: true });
+        await fs.writeFile(settingsFile, '{"user":"settings"}\n');
+        await fs.writeFile(siblingSkill, 'sibling\n');
+    };
+    const guardedKept = async () => await exists(settingsFile) && await exists(siblingSkill);
+    for (const name of badNames) {
+        await seedGuarded();
+        let error = null;
+        try {
+            await installSkillWithTransformer(skillSrc, name, guarded, claude.skillsDir, claude.id, claude, 'unity', null);
+        } catch (e) {
+            error = e;
+        }
+        assertTrue(`EF-i6 install of ${JSON.stringify(name)} refused`, error !== null && error.message.includes(JSON.stringify(name)), error ? error.message : 'installed without an error');
+        assertTrue(`EF-i6 install of ${JSON.stringify(name)} left settings.json and the other skills`, await guardedKept());
+    }
+    {
+        await seedGuarded();
+        const agent = { id: claude.id, skillsDir: claude.skillsDir, subagentsDir: claude.subagentsDir ?? '', installedSkills: [], installedSubagents: [] };
+        let removed = null;
+        const lines = await captureWarn(async () => { removed = await skillsMod.removeSkillsByName(guarded, agent, badNames); });
+        assertEq('EF-i7 removal of bad names removes nothing', removed, []);
+        assertTrue('EF-i7 removal left settings.json and the other skills', await guardedKept());
+        assertEq('EF-i7 one WARN line per refused name', lines.filter(l => l.includes('is not one folder name')).length, badNames.length);
+
+        // The extension removal has its own copy of the loop (installer/extensions.ts).
+        await seedGuarded();
+        const { removeExtensionSkills } = await load('core/installer/extensions.js');
+        let extRemoved = null;
+        const extLines = await captureWarn(async () => { extRemoved = await removeExtensionSkills(guarded, agent, badNames); });
+        assertEq('EF-i7 extension removal of bad names removes nothing', extRemoved, []);
+        assertTrue('EF-i7 extension removal left settings.json and the other skills', await guardedKept());
+        assertEq('EF-i7 extension removal: one WARN line per refused name', extLines.filter(l => l.includes('is not one folder name')).length, badNames.length);
+    }
+
+    // EF-i8 a planned .md that cannot be read stops the write; it never lands as an empty file.
+    // The filter runs right before the read, so removing the source there is the race "planned, then gone".
+    {
+        const { writeSkillTree } = await load('core/installer/skill-tree.js');
+        const src = await tmpDir('vanish');
+        await writeTree(src, { 'SKILL.md': '---\nname: vanish\ndescription: d\n---\nbody\n', 'references/a.md': 'a\n' });
+        const target = path.join(await tmpDir('vanish-target'), 'vanish');
+        const vanishing = path.join(src, 'references', 'a.md');
+        let error = null;
+        try {
+            await writeSkillTree(src, target, {
+                skillName: 'vanish',
+                engineId: 'unity',
+                filter: rel => {
+                    if (rel === 'references/a.md') fsSync.rmSync(vanishing);
+                    return true;
+                },
+            });
+        } catch (e) {
+            error = e;
+        }
+        assertTrue('EF-i8 the write stops', error !== null, 'no error');
+        assertTrue('EF-i8 the message names the file', error !== null && error.message.includes('references/a.md'), error ? error.message : '');
+        assertTrue('EF-i8 no empty file written', !(await exists(path.join(target, 'references', 'a.md'))));
     }
 }
 

@@ -3,9 +3,10 @@
 // A rule installed from the registry is fetched again for the new engine WITHOUT a version check:
 // today a rule with the same id and version on both engines keeps the text of the previous engine
 // (RISK-004), and no mode of `syncRulesState` says otherwise (`replace` overwrites local edits and
-// touches `local` rules). A file with local edits stays, with a WARN; a rule the new engine does not
-// have goes, with the reference files no remaining rule lists; `source: local` and bridge rules are
-// not touched; `gamedesign` is not engine-partitioned and is not changed.
+// touches `local` rules). A file with local edits stays, with a WARN; a rule whose file the user
+// deleted is not fetched again (the `update` pass that follows drops its entry); a rule the new engine
+// does not have goes, with the reference files no rule left on disk lists; `source: local` and bridge
+// rules are not touched; `gamedesign` is not engine-partitioned and is not changed.
 //
 // Every registry read happens BEFORE the first write: a network failure in the middle must not leave
 // overwritten files under old hashes (the next run would read them as local edits). The config is
@@ -19,9 +20,10 @@ import { getModule } from '../modules.js';
 import type { ChainedRegistry } from '../registry/index.js';
 import type { FetchedReference, FetchedRule, RegistryRule } from '../registry/manifest-types.js';
 import { manifestEngineIds } from '../registry/validator.js';
-import { fileExists, readTextFile, removeFile, writeTextFile } from '../../utils/fs.js';
+import { fileExists, listFiles, readTextFile, removeFile, writeTextFile } from '../../utils/fs.js';
 import { logInfo, logWarn } from '../../utils/log.js';
 import { computeContentHash } from './shared.js';
+import { parseRuleReferenceFiles } from './provider-rules.js';
 import {
   ENGINE_SET_MESSAGES,
   ENGINE_SWITCH_RULE_EXTENSION as RULE_FILE_EXTENSION,
@@ -67,6 +69,29 @@ interface PlannedAction {
   refs?: FetchedReference[];
 }
 
+/**
+ * The reference files the rules left on disk still list (removed rules are already gone): each rule's
+ * own `**References**` header, plus its catalog row — the new catalog for a rule fetched again, the
+ * previous one for a rule that keeps its text (local edits, `source: local`, bridge rules). A file a
+ * kept rule shares with a removed one therefore stays.
+ */
+async function referencesListedOnDisk(
+  tierDir: string,
+  refetched: ReadonlySet<string>,
+  prevRows: readonly RegistryRule[],
+  nextRows: readonly RegistryRule[],
+): Promise<Set<string>> {
+  const listed = new Set<string>();
+  for (const file of await listFiles(tierDir)) {
+    if (!file.endsWith(RULE_FILE_EXTENSION)) continue;
+    const id = file.slice(0, -RULE_FILE_EXTENSION.length);
+    const rows = refetched.has(id) ? nextRows : prevRows;
+    for (const ref of parseRuleReferenceFiles(await readTextFile(path.join(tierDir, file)) ?? '') ?? []) listed.add(ref);
+    for (const ref of rows.find(row => row.id === id)?.references ?? []) listed.add(ref);
+  }
+  return listed;
+}
+
 export async function switchEngineCodeRules(input: EngineSwitchRulesInput): Promise<EngineSwitchRulesReport> {
   const { projectDir, config, previousRegistry, nextRegistry, previousEngineId, nextEngineId, skipIds } = input;
   const report: EngineSwitchRulesReport = { refetched: [], removed: [], keptModified: [], keptUnverified: [], engineMissing: false };
@@ -101,13 +126,19 @@ export async function switchEngineCodeRules(input: EngineSwitchRulesInput): Prom
       if (entry.source === 'local' || skipIds.has(entry.name)) continue;
       const diskPath = path.join(moduleTierDir(projectDir, CODE_MODULE_ID, tier), `${entry.name}${RULE_FILE_EXTENSION}`);
       const diskText = await readTextFile(diskPath);
-      const diskHash = diskText === null ? null : computeContentHash(diskText);
-      if (diskHash !== null && !entry.installed_hash) {
+      if (diskText === null) {
+        // The user deleted the file: Phase 1 of the `update` pass that follows drops the entry, as it
+        // does for any missing file. Fetching it for the new engine would bring back a removed rule.
+        logInfo(ENGINE_SWITCH_RULES_LOG_COMPONENT, ENGINE_SET_MESSAGES.ruleFileMissing(entry.name));
+        continue;
+      }
+      const diskHash = computeContentHash(diskText);
+      if (!entry.installed_hash) {
         report.keptUnverified.push(entry.name);
         logWarn(ENGINE_SWITCH_RULES_LOG_COMPONENT, ENGINE_SET_MESSAGES.ruleKeptUnverified(entry.name));
         continue;
       }
-      if (diskHash !== null && diskHash !== entry.installed_hash) {
+      if (diskHash !== entry.installed_hash) {
         report.keptModified.push(entry.name);
         logWarn(ENGINE_SWITCH_RULES_LOG_COMPONENT, ENGINE_SET_MESSAGES.ruleKeptLocalMod(entry.name));
         continue;
@@ -150,18 +181,16 @@ export async function switchEngineCodeRules(input: EngineSwitchRulesInput): Prom
     }
   }
 
-  // Reference files of the previous rule that the new one (and no remaining rule) lists any more.
+  // Reference files of the previous rule that the new one (and no rule left on disk) lists any more.
+  const refetchedNames = new Set(report.refetched);
   for (const tier of tiers) {
     const tierActions = actions.filter(action => action.tier === tier);
     if (tierActions.length === 0) continue;
     const prevRows = prevRowsByTier.get(tier) ?? [];
     const nextRows = nextRowsByTier.get(tier) ?? [];
-    const remaining = new Set(getModuleTier(config, CODE_MODULE_ID, tier).map(entry => entry.name));
-    const stillListed = new Set<string>();
-    for (const row of nextRows) {
-      if (remaining.has(row.id)) for (const ref of row.references ?? []) stillListed.add(ref);
-    }
-    const refsDir = path.join(moduleTierDir(projectDir, CODE_MODULE_ID, tier), REFERENCES_DIR_NAME);
+    const tierDir = moduleTierDir(projectDir, CODE_MODULE_ID, tier);
+    const stillListed = await referencesListedOnDisk(tierDir, refetchedNames, prevRows, nextRows);
+    const refsDir = path.join(tierDir, REFERENCES_DIR_NAME);
     for (const action of tierActions) {
       const oldRefs = prevRows.find(row => row.id === action.entry.name)?.references ?? [];
       const newRefs = new Set(action.next?.references ?? []);

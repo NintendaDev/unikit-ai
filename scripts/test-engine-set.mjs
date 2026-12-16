@@ -1,5 +1,5 @@
 // `unikit-ai engine set`: unit tests of the `--bridges` parser (ENS-u1…ENS-u5), the code-rule switch
-// (ENS-u6…ENS-u9) and the network-failure path of the command (ENS-u10). Imports the compiled build.
+// (ENS-u6…ENS-u9, ENS-u11…ENS-u13) and the network-failure path of the command (ENS-u10). Imports the compiled build.
 // Consumed from scripts/test-skills.sh Part 7f13. Registries are fixtures under scripts/test-fixtures/;
 // the official level is the offline fixture, so nothing goes to the network.
 
@@ -136,6 +136,76 @@ try {
         const names = getModuleTier(project.config, 'code', 'stack').map(e => e.name);
         assertEq('ENS-u8 local and bridge entries kept', names, ['my-local', 'unity-biome-mcp']);
         assertTrue('ENS-u8 files kept', await exists(path.join(project.stack, 'my-local.md')) && await exists(path.join(project.stack, 'unity-biome-mcp.md')));
+    }
+
+    // ENS-u11 a rule whose file the user deleted is not fetched back: Phase 1 of the `update` pass
+    // that follows the switch drops its entry, as it does for any missing file.
+    {
+        const project = await makeProject();
+        await fs.rm(path.join(project.core, 'code-style.md'));
+        const report = await switchTo(project, 'godot');
+        assertTrue('ENS-u11 the deleted rule does not come back', !(await exists(path.join(project.core, 'code-style.md'))));
+        assertTrue('ENS-u11 not reported as refetched', !report.refetched.includes('code-style'), JSON.stringify(report));
+    }
+
+    // ENS-u12 a reference file a kept rule lists stays when the removed rule listed it too: the kept
+    // rule keeps its text, so its own **References** header names what it still needs.
+    {
+        const header = '> **References**: references/sample-stack-rule-quickref.md\n';
+        const quickref = p => path.join(p.stack, 'references', 'sample-stack-rule-quickref.md');
+        const local = await makeProject({
+            extraEntries: [{ tier: 'stack', name: 'my-local', text: `# mine\n${header}`, entry: { name: 'my-local', source: 'local' } }],
+        });
+        await switchTo(local, 'godot');
+        assertTrue('ENS-u12 sample-stack-rule removed', !(await exists(path.join(local.stack, 'sample-stack-rule.md'))));
+        assertTrue('ENS-u12 the shared reference stays for a local rule', await exists(quickref(local)));
+
+        const edited = await makeProject({
+            extraEntries: [{
+                tier: 'stack', name: 'edited-rule', text: `# edited\n${header}`,
+                entry: { name: 'edited-rule', source: 'registry', version: '1.0.0', installed_hash: computeContentHash('# original\n') },
+            }],
+        });
+        const { result } = await captureWarn(() => switchTo(edited, 'godot'));
+        assertEq('ENS-u12 the edited rule is kept', result.keptModified, ['edited-rule']);
+        assertTrue('ENS-u12 the shared reference stays for an edited rule', await exists(quickref(edited)));
+    }
+
+    // ENS-u13 a kept rule WITHOUT a **References** header: its row in the previous catalog is all that
+    // names its reference, and that row keeps the file when a removed rule listed it too. A copy of the
+    // fixture gets a second unity stack rule sharing the quickref (the tracked fixture is never edited).
+    {
+        const registry = path.join(tmpRoot, 'shared-ref-registry');
+        await fs.cp(FIXTURE, registry, { recursive: true });
+        const manifestPath = path.join(registry, 'manifest.json');
+        const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+        manifest.modules.code.engines.unity.stack.push({
+            id: 'second-stack-rule', description: 'Second stack rule sharing the quickref (ENS-u13)',
+            version: '1.0.0', always: false, references: ['sample-stack-rule-quickref.md'],
+        });
+        await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+        const secondText = '# Second stack rule\n\n> **References**: references/sample-stack-rule-quickref.md\n';
+        await fs.writeFile(path.join(registry, 'code', 'unity', 'stack', 'second-stack-rule.md'), secondText);
+
+        const project = await makeProject();
+        const stackRule = path.join(project.stack, 'sample-stack-rule.md');
+        const headerless = (await fs.readFile(stackRule, 'utf8')).split('\n').filter(line => !line.includes('**References**')).join('\n');
+        await fs.writeFile(stackRule, `${headerless}\nLOCAL EDIT\n`);
+        await fs.writeFile(path.join(project.stack, 'second-stack-rule.md'), secondText);
+        getModuleTier(project.config, 'code', 'stack').push({ name: 'second-stack-rule', source: 'registry', version: '1.0.0', installed_hash: computeContentHash(secondText) });
+
+        const { result } = await captureWarn(() => switchEngineCodeRules({
+            projectDir: project.dir,
+            config: project.config,
+            previousRegistry: createRegistry(registry, 'unity'),
+            nextRegistry: createRegistry(registry, 'godot'),
+            previousEngineId: 'unity',
+            nextEngineId: 'godot',
+            skipIds: new Set(),
+        }));
+        assertEq('ENS-u13 second-stack-rule removed, sample-stack-rule kept', [result.removed, result.keptModified], [['second-stack-rule'], ['sample-stack-rule']]);
+        assertTrue('ENS-u13 the kept rule has no header', !(await fs.readFile(stackRule, 'utf8')).includes('**References**'));
+        assertTrue('ENS-u13 the reference stays by the previous catalog row', await exists(path.join(project.stack, 'references', 'sample-stack-rule-quickref.md')));
     }
 
     // ENS-u9 the registry has no rules for the engine

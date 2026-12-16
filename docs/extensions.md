@@ -252,9 +252,9 @@ Only `name` and `version` are required. All other fields are optional.
 | `version` | `string` | Yes | SemVer version (e.g., `1.0.0`) |
 | `description` | `string` | No | Human-readable description |
 | `commands` | `ExtensionCommand[]` | No | CLI commands registered at startup (see [Commands](#commands)) |
-| `skills` | `string[]` | No | Paths to skill directories within the extension |
+| `skills` | `string[]` | No | Paths to skill directories within the extension. The last segment becomes the installed folder name, so it must be one folder name: not empty, `.` or `..` |
 | `subagents` | `string[]` | No | Paths to subagent `.md` files within the extension |
-| `replaces` | `Record<string, string>` | No | Maps extension skill paths to base skill names they replace |
+| `replaces` | `Record<string, string>` | No | Maps extension skill paths to base skill names they replace. A base skill name is one folder name: not empty, `.` or `..`, no `/` or `\` |
 | `injections` | `ExtensionInjection[]` | No | Content to inject into existing skill/subagent files, by position or at a named extension point (see [Injections](#injections)) |
 | `mcpServers` | `ExtensionMcpServer[]` | No | MCP server configurations to merge into agent settings |
 

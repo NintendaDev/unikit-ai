@@ -2786,5 +2786,110 @@ assert_not_exists "$PROMO49/templates/Rec.cs" "49: after the switch to godot the
 assert_contains "$PROMO49/references/capture.md" "Godot capture for Godot 4\." "49: after the switch capture.md is the godot text"
 echo "  ✓ extension skill: engine files follow the engine, the old switch (.unikit.json + update) still works"
 
+# ─────────────────────────────────────────────────────
+# Test 50: a skill name of the manifest that is not one folder name is refused
+# ─────────────────────────────────────────────────────
+# The installer empties `<skillsDir>/<name>` before it writes a skill (DEC-009). A `replaces` value,
+# or the last segment of a `skills` path, that is "", "." or ".." names the skills folder or the
+# agent's config folder itself — `extension add` must refuse the manifest before anything is removed.
+
+P50="$TMPDIR/bad-skill-name"
+make_engine_project "$P50" unity
+printf 'keep\n' > "$P50/.claude/keep-me.txt"
+N50=0
+for case50 in 'replaces|' 'replaces|..' 'skills|.' 'skills|skills/..'; do
+  N50=$((N50 + 1))
+  kind50="${case50%%|*}"; value50="${case50#*|}"
+  EXT50="$TMPDIR/unikit-ext-badname-$N50"
+  mkdir -p "$EXT50/skills/my-plan"
+  printf -- '---\nname: bad\ndescription: bad name test\n---\n\nbody\n' > "$EXT50/SKILL.md"
+  cp "$EXT50/SKILL.md" "$EXT50/skills/my-plan/SKILL.md"
+  if [[ "$kind50" == "replaces" ]]; then
+    printf '{ "name": "unikit-ext-badname-%s", "version": "1.0.0", "replaces": { "skills/my-plan": "%s" } }\n' "$N50" "$value50" > "$EXT50/extension.json"
+  else
+    printf '{ "name": "unikit-ext-badname-%s", "version": "1.0.0", "skills": ["%s"] }\n' "$N50" "$value50" > "$EXT50/extension.json"
+  fi
+  LOG50="$TMPDIR/p50-$N50.log"
+  if ext_add "$P50" "$EXT50" "$LOG50"; then
+    echo "Assertion failed: 50: extension add with $kind50 \"$value50\" must fail"
+    cat "$LOG50"; exit 1
+  fi
+  assert_contains "$LOG50" "Invalid manifest" "50: $kind50 \"$value50\": the manifest is refused"
+  assert_exists "$P50/.claude/keep-me.txt" "50: $kind50 \"$value50\": the agent's config folder is intact"
+  assert_exists "$P50/.claude/skills/unikit/SKILL.md" "50: $kind50 \"$value50\": unikit is intact"
+  assert_exists "$P50/.claude/skills/unikit-plan/SKILL.md" "50: $kind50 \"$value50\": unikit-plan is intact"
+  assert_not_contains "$P50/.unikit.json" "unikit-ext-badname-$N50" "50: $kind50 \"$value50\": the extension is not recorded"
+done
+echo "  ✓ manifest: a skill name that is not one folder name is refused; nothing is removed"
+
+# ─────────────────────────────────────────────────────
+# Test 51: an installed extension whose manifest turned invalid on disk
+# ─────────────────────────────────────────────────────
+# The manifest is read again by `update`, `extension update` and `extension remove`. A replacement
+# value ".." there (stored copy and source alike) is skipped with a warning; nothing is removed, and
+# the removal still restores the base skill.
+
+P51="$TMPDIR/stale-manifest"
+EXT51="$TMPDIR/unikit-ext-stale"
+make_engine_project "$P51" unity
+make_plan_replacement "$EXT51" unikit-ext-stale
+ext_add "$P51" "$EXT51" "$TMPDIR/p51-add.log"
+assert_contains "$P51/.claude/skills/unikit-plan/SKILL.md" "My plan \(replacement\)" "51: the replacement is installed"
+printf 'keep\n' > "$P51/.claude/keep-me.txt"
+BAD51='{ "name": "unikit-ext-stale", "version": "1.0.0", "replaces": { "skills/my-plan": ".." } }'
+printf '%s\n' "$BAD51" > "$P51/.unikit/extensions/unikit-ext-stale/extension.json"
+printf '%s\n' "$BAD51" > "$EXT51/extension.json"
+assert_intact51() {   # <step>
+  assert_exists "$P51/.claude/keep-me.txt" "51: $1: the agent's config folder is intact"
+  assert_exists "$P51/.claude/skills/unikit/SKILL.md" "51: $1: unikit is intact"
+  assert_exists "$P51/.claude/skills/unikit-plan/SKILL.md" "51: $1: unikit-plan is intact"
+}
+
+(cd "$P51" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/p51-update.log" 2>&1)
+assert_contains "$TMPDIR/p51-update.log" 'extension "unikit-ext-stale": manifest not found — its assets were not reinstalled' "51: update skips the extension with a warning"
+assert_intact51 "update"
+
+(cd "$P51" && node "$ROOT_DIR/dist/cli/index.js" extension update unikit-ext-stale > "$TMPDIR/p51-ext-update.log" 2>&1) || true
+assert_contains "$TMPDIR/p51-ext-update.log" 'is not one folder name' "51: extension update names the refused skill name"
+assert_intact51 "extension update"
+
+(cd "$P51" && node "$ROOT_DIR/dist/cli/index.js" extension remove unikit-ext-stale > "$TMPDIR/p51-remove.log" 2>&1)
+assert_intact51 "extension remove"
+assert_not_contains "$P51/.claude/skills/unikit-plan/SKILL.md" "My plan \(replacement\)" "51: extension remove restores the base unikit-plan"
+assert_not_contains "$P51/.unikit.json" "unikit-ext-stale" "51: the extension is no longer recorded"
+echo "  ✓ a stored manifest turned invalid: update / extension update skip it, remove restores the base; nothing else is removed"
+
+# ─────────────────────────────────────────────────────
+# Test 52: the forms of a skill path and a base skill name the manifest check takes and refuses
+# ─────────────────────────────────────────────────────
+# The installed folder name of an extension skill is the last segment of its path; a `replaces` value
+# is the folder name itself. A trailing slash or a leading ./ is fine; a backslash is refused on every
+# platform (on POSIX it is part of the name, on Windows a separator).
+
+VERDICTS52=$(node --input-type=module -e "
+  const { validateManifest } = await import('./dist/core/extensions.js');
+  const base = { name: 'unikit-ext-forms', version: '1.0.0' };
+  const cases = [
+    ['skills', 'skills/my-plan', true], ['skills', 'skills/my-plan/', true], ['skills', './skills/my-plan', true],
+    ['skills', '', false], ['skills', '.', false], ['skills', 'skills/..', false], ['skills', 'skills/../..', false],
+    ['skills', 'skills\\\\..', false],
+    ['replaces', 'unikit-plan', true],
+    ['replaces', '', false], ['replaces', '.', false], ['replaces', '..', false], ['replaces', 'a/b', false], ['replaces', 'a\\\\b', false],
+  ];
+  const wrong = [];
+  for (const [field, value, ok] of cases) {
+    const manifest = field === 'skills' ? { ...base, skills: [value] } : { ...base, replaces: { 'skills/x': value } };
+    if (validateManifest(manifest).valid !== ok) wrong.push(field + ' ' + JSON.stringify(value) + (ok ? ' refused' : ' accepted'));
+  }
+  console.log(wrong.length ? wrong.join('; ') : 'ok ' + cases.length);
+" 2>&1)
+if [[ "$VERDICTS52" == "ok 14" ]]; then
+  echo "  ✓ manifest: path forms — trailing slash and ./ taken; empty, ., .., backslash refused (14 cases)"
+else
+  echo "Assertion failed: 52: manifest path forms"
+  echo "Got: $VERDICTS52"
+  exit 1
+fi
+
 echo ""
 echo "extension smoke tests passed"

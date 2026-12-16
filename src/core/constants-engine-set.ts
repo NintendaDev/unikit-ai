@@ -30,6 +30,7 @@ export const ENGINE_SET_MESSAGES = {
   // switchEngineCodeRules
   ruleKeptLocalMod: (id: string) => `rule "${id}" has local changes — kept as it is; reinstall with \`unikit-ai rules install ${id} --force\``,
   ruleKeptUnverified: (id: string) => `rule "${id}" has no recorded hash — kept as it is; reinstall with \`unikit-ai rules install ${id} --force\``,
+  ruleFileMissing: (id: string) => `rule "${id}": file deleted — not fetched again; the update pass drops its entry`,
   ruleEngineMissing: (engine: string) => `the registry has no rules for engine "${engine}" — installed code rules left as they are`,
   previousCatalogUnavailable: (engine: string) => `previous engine "${engine}": rules catalog unavailable — its reference files are kept`,
   rulesSummary: (engine: string, refetched: number, removed: number, keptModified: number, keptUnverified: number) =>

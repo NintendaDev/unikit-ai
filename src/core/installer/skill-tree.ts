@@ -32,8 +32,8 @@ export async function writeSkillTree(sourceDir: string, targetDir: string, optio
 
   // A clean folder on every install (DEC-009): files of the previous engine and stale files of an
   // earlier version go without any stored state. The trade-off is the one `removeSkillsByName`
-  // already makes: an install that fails after this line leaves the skill absent, and the next run
-  // installs it again.
+  // already makes: an install that fails after this line leaves the skill absent or without its
+  // SKILL.md (the caller writes it last), and the next run installs it again.
   if (clean) await removeDirectory(targetDir);
   await ensureDir(targetDir);
 
@@ -48,7 +48,10 @@ export async function writeSkillTree(sourceDir: string, targetDir: string, optio
     const dest = path.join(targetDir, ...file.rel.split('/'));
     if (isMarkdownFile(file.rel)) {
       const text = await readTextFile(file.source);
-      await writeTextFile(dest, applyEngineFilter(text ?? '', engineId).content);
+      // A planned file that cannot be read (gone or locked since the plan) stops the install: an
+      // empty file in its place would be installed silently and pass for the real text.
+      if (text === null) throw new Error(ENGINE_FILES_MESSAGES.unreadable(skillName, file.rel));
+      await writeTextFile(dest, applyEngineFilter(text, engineId).content);
     } else {
       await copyFile(file.source, dest);
     }

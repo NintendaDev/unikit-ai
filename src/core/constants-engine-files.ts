@@ -32,6 +32,7 @@ export const ENGINE_FILES_MESSAGES = {
   plan: (skill: string, engine: string, files: number, own: number, parent: number, base: number, missing: number) =>
     `plan ${skill} engine=${engine} files=${files} engine=${own} parent=${parent} base=${base} missing=${missing}`,
   treeWritten: (skill: string, files: number, engine: string) => `skill tree ${skill}: ${files} file(s) written (engine=${engine})`,
+  unreadable: (skill: string, rel: string) => `skill tree ${skill}: cannot read ${rel} — install stopped instead of writing an empty file`,
 } as const;
 
 /** Texts of the engine-block filter; `line` counts from 1 after the frontmatter. */

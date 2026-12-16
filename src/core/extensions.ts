@@ -8,6 +8,8 @@ import {
 import type { ExtensionRecord } from './config.js';
 import { parseInjections, type ExtensionInjection } from './extension-injections-schema.js';
 import { renameManifestSkillNames } from './skill-renames.js';
+import { skillDirNameError } from './skill-dir-name.js';
+import { SKILL_DIR_NAME_MESSAGES } from './constants-skill-dir.js';
 import {
   deriveReplacedSkills, listExtensionItems, normalizeToItems, type ExtensionSelection,
 } from './extension-selection.js';
@@ -122,10 +124,14 @@ export function validateManifest(manifest: unknown): { valid: true; manifest: Ex
     return { valid: false, error: `Manifest "version" must be a valid semver string, got: ${m.version}` };
   }
 
-  // Validate skills array
+  // Validate skills array; the last segment of a path is the installed folder name
   if (m.skills !== undefined) {
     if (!Array.isArray(m.skills) || !m.skills.every((s: unknown) => typeof s === 'string')) {
       return { valid: false, error: '"skills" must be an array of strings' };
+    }
+    for (const entry of m.skills as string[]) {
+      const nameError = skillDirNameError(path.basename(entry));
+      if (nameError) return { valid: false, error: SKILL_DIR_NAME_MESSAGES.manifestSkill(entry, nameError) };
     }
   }
 
@@ -145,6 +151,8 @@ export function validateManifest(manifest: unknown): { valid: true; manifest: Ex
       if (typeof value !== 'string') {
         return { valid: false, error: `"replaces.${key}" must be a string (base skill name)` };
       }
+      const nameError = skillDirNameError(value);
+      if (nameError) return { valid: false, error: SKILL_DIR_NAME_MESSAGES.manifestReplaces(key, nameError) };
     }
   }
 
