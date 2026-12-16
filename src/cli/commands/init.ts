@@ -8,7 +8,7 @@ import { buildManagedSubagentsState, installSubagents } from '../../core/install
 import { injectMcpRules } from '../../core/installer/mcp-injection.js';
 import { collectManagedGrantPrefixes } from '../../core/bridges/grants.js';
 import { getBridgeSetupLines } from '../../core/bridges/summary.js';
-import { installEngineTemplates, installCliContract, installGateResultContract, installUltraPlanReadContract, installResearchLinkContract, installPlanBoundariesContract, installMergeAnalysisContract, installBalanceHandbackContract, installPrototypeProfileContract, installDevPrinciples, installGamedesignSystemAssets, installGenreProfiles, installModulesYml } from '../../core/installer/system-assets.js';
+import { installCliContract, installGateResultContract, installUltraPlanReadContract, installResearchLinkContract, installPlanBoundariesContract, installMergeAnalysisContract, installBalanceHandbackContract, installPrototypeProfileContract, installDevPrinciples, installGamedesignSystemAssets, installGenreProfiles, installModulesYml } from '../../core/installer/system-assets.js';
 import { installResearchHashScript, installSubagentArgumentsContract, installSubagentRolesContract, installTestRunWidthContract, installTreeHashScript, installUserQuestionsContract } from '../../core/installer/system-contracts.js';
 import { installKimiSubagentModelsTemplate } from '../../core/installer/kimi-subagent-models.js';
 import { memoryDir } from '../../core/constants.js';
@@ -221,9 +221,6 @@ export async function runInitCommand(projectDir: string, deps: { runWizard: type
       // Hoisting the config write above this call makes every swap a no-op.
       { ...(existingConfig?.mcp.servers ?? {}), ...(existingConfig?.engineBridges.selected ?? {}) },
     );
-
-    // Install engine templates
-    await installEngineTemplates(projectDir, engineId, installedAgents);
 
     // Inject MCP tool permissions
     console.log(chalk.dim('Injecting MCP tool permissions...\n'));

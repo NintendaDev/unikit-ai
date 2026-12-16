@@ -70,12 +70,14 @@ export function getDataDir(): string {
   return path.join(getPackageRoot(), 'data');
 }
 
-export function getEngineTemplatesDir(): string {
-  return path.join(getDataDir(), 'engine-templates');
-}
-
 export async function copyDirectory(src: string, dest: string): Promise<void> {
   await fs.ensureDir(dest);
+  await fs.copy(src, dest, { overwrite: true });
+}
+
+/** Copy one file byte-for-byte, creating parent directories; overwrites. */
+export async function copyFile(src: string, dest: string): Promise<void> {
+  await fs.ensureDir(path.dirname(dest));
   await fs.copy(src, dest, { overwrite: true });
 }
 

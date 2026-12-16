@@ -20,6 +20,10 @@ import {
 import {
   genresListCommand, genresShowCommand, genresInstallCommand,
 } from './commands/genres.js';
+import { engineSetCommand } from './commands/engine.js';
+import {
+  ENGINE_GROUP_DESCRIPTION, ENGINE_SET_BRIDGES_DESCRIPTION, ENGINE_SET_DESCRIPTION,
+} from '../core/constants-engine-set.js';
 import { getCurrentVersion, loadConfig } from '../core/config.js';
 import { loadAllExtensions } from '../core/extensions.js';
 import { setVerbose } from '../utils/log.js';
@@ -231,6 +235,17 @@ genres
   .description('Install one or more genre profiles into .unikit/system/gamedesign/genres/ (by id or alias; idempotent)')
   .option('--force', 'Re-copy profiles that are already installed')
   .action((ids: string[], options: { force?: boolean }) => genresInstallCommand(ids, options));
+
+// --- Engine commands ---
+//
+// `engine set <id>` switches the project to another engine (DEC-007, DEC-021): bridges, code rules,
+// then a normal update. Exit codes are a subset of `rules`: 0/1/2/3/8.
+
+const engine = program.command('engine').description(ENGINE_GROUP_DESCRIPTION);
+engine.command('set <id>')
+  .description(ENGINE_SET_DESCRIPTION)
+  .option('--bridges <ids>', ENGINE_SET_BRIDGES_DESCRIPTION)
+  .action((id: string, options: { bridges?: string }) => engineSetCommand(id, options));
 
 async function loadExtensionCommands(): Promise<void> {
   try {

@@ -18,6 +18,7 @@ import type { TemplateVars } from '../template.js';
 import { getTransformer } from '../transformer.js';
 import { getDataDir, readTextFile, writeTextFile } from '../../utils/fs.js';
 import { logInfo, logWarn } from '../../utils/log.js';
+import { applyEngineFilter } from '../engine-filter.js';
 
 // --- Content hashing ---
 
@@ -92,10 +93,11 @@ export async function loadSourceForAgent(filePath: string, agentId: string): Pro
 }
 
 /**
- * The one place a subagent source becomes installed text: agent-filter → `{{var}}`
- * substitution → the agent's own `transformSubagent` (Kimi only; every other agent's
- * file is the substituted text, byte for byte). `init`, `update` and `extension add`
- * all render through here, so they cannot disagree about what a file looks like.
+ * The one place a subagent source becomes installed text: agent-filter → engine-filter →
+ * `{{var}}` substitution → transformSubagent (the agent's own hook — Kimi only; every other
+ * agent's file is the substituted text, byte for byte). `init`, `update` and `extension add`
+ * all render through here, so they cannot disagree about what a file looks like. The subagent
+ * hash already carries `engine:<id>`, so an engine switch reinstalls the file by itself.
  *
  * @returns the file text, or `null` when the source is missing or empty (callers skip it).
  */
@@ -109,7 +111,8 @@ export async function renderSubagent(
   const content = await loadSourceForAgent(sourcePath, agentId);
   if (!content) return null;
 
-  const processed = processTemplate(content, buildSubagentTemplateVars(subagentName, engineId, mcpBridgeCode));
+  const engineFiltered = applyEngineFilter(content, engineId).content;
+  const processed = processTemplate(engineFiltered, buildSubagentTemplateVars(subagentName, engineId, mcpBridgeCode));
   const rendered = getTransformer(agentId).transformSubagent?.(subagentName, processed) ?? processed;
   logInfo('installer', `rendered subagent ${subagentName} for ${agentId}`);
   return rendered;

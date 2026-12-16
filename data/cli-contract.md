@@ -107,6 +107,24 @@ Install one or more genre profiles into `.unikit/system/gamedesign/genres/<id>.j
 Flags: `--force`
 Output: Human-readable per-profile report + summary line. Exit 0 when ≥1 profile installed/already-installed; exit 1 when no `.unikit.json` or every requested id was unknown; exit 3 when no ids were given.
 
+## Engine Commands
+
+`engine set` reuses the exit-code table above but only ever returns the codes below.
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success, or the project is already on that engine (nothing is written) |
+| 1 | No `.unikit.json` in the current folder |
+| 2 | Rules registry unreachable — the engine was not changed (every registry read happens before the first write) |
+| 3 | Unknown engine id, unknown bridge id in `--bridges`, a malformed `--bridges` list, or no `--bridges` without a terminal while the new engine has bridges |
+| 8 | Project out of date — run `unikit-ai update` first |
+
+### `unikit-ai engine set <id>`
+
+Switch the project to another engine (an engine id as `init` offers them; an unknown id lists the known ones). Asks which bridges of the new engine to select (pre-checked: the bridges both engines share, otherwise the package default) or takes them from `--bridges`; drops the bridges of the previous engine from the selection and removes their entries from the agent settings files (a command-line bridge has no entry and is never removed by name); fetches the `code` rules installed from the registry again for the new engine without a version check, keeps a locally edited rule with a warning, removes a rule the new engine does not have (with its reference files), and leaves `source: local` rules, bridge rules and the `gamedesign` module alone; writes `engine` to `.unikit.json`; then runs a normal `unikit-ai update` (skills, subagents, extensions and their replacements, grants, injections, bridge rules and notes, system files, the rules index). Editing `.unikit.json` by hand and running `update` keeps working but leaves the previous bridges selected.
+Flags: `--bridges <ids>|none`
+Output: Human-readable: one summary line `Engine: <from> → <to>. Bridges: <ids|none>. Code rules: N refetched, M removed, K kept.` followed by the update report. Exit 0 also when the engine is already the requested one.
+
 ## General Commands
 
 ### `unikit-ai init`
@@ -116,7 +134,7 @@ Initialize UniKit in current project (interactive wizard). After MCP / bridge se
 ### `unikit-ai update`
 
 Update installed skills, agents, and rules to latest version. New or missing MCP / bridge rules require a fresh choice with both stdin/stdout attached to a terminal; non-TTY runs leave them pending and saved refusals are preserved. --force does not consent to new provider rules. To update the CLI package itself, run `unikit-ai self-update`.
-Flags: `--force`
+Flags: `--force`, `--install-new`, `--skip-new`
 
 ### `unikit-ai self-update`
 

@@ -475,7 +475,7 @@ What holds instead:
 
 Each engine can ship a planning vocabulary that `/unikit-plan` loads at bootstrap:
 
-- **Source:** `data/engine-templates/skills/unikit-plan/<ENGINE>_RULES.md`
+- **Source:** `skills/unikit-plan/engines/<engine-id>/references/ENGINE_RULES.md`
 - **Installed to:** `<agent-skills-dir>/unikit-plan/references/ENGINE_RULES.md`
 
 It carries six sections: kind → engine concept, language & layout placeholders, when a change counts as editor state, engine planning pitfalls, the scope boundary, and direct-edit feasibility. Six on every engine — the pitfalls section fills up as rules are validated against a real project, so on the newer engines it is a placeholder rather than a gap in the structure.

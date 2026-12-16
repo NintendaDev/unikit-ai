@@ -149,7 +149,7 @@ In well-architected UE5 projects:
 - `FMassArchetypeHandle` — groups entities with the same fragment layout
 - Requires `MassEntity` plugin enabled in `.uproject`
 
-Mass Entity is designed for crowd simulation, large AI groups, and traffic — not a general-purpose
+Mass Entity is designed for crowd simulation, large AI groups, and traffic — not a universal
 replacement for Actor/Component architecture.
 
 ## UI / MVVM Binding Frameworks

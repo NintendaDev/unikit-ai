@@ -69,6 +69,7 @@ child_start skillgroups bash "$SCRIPT_DIR/test-skill-groups.sh"
 child_start helpskill   bash "$SCRIPT_DIR/test-help-skill.sh"
 child_start grepshim    bash "$SCRIPT_DIR/test-grep-shim.sh"
 child_start treehash    node "$SCRIPT_DIR/test-tree-hash.mjs"
+child_start engineset   bash "$SCRIPT_DIR/test-engine-set.sh"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -381,68 +382,40 @@ else
 fi
 
 # ─────────────────────────────────────────────
-# Part 4: Validate engine templates
+# Part 4: Validate the engine files of the five base skills
+# Each lives at skills/<skill>/engines/<engine id>/references/ENGINE_RULES.md and is laid over the
+# installed skill as references/ENGINE_RULES.md (ADR-0001).
 # ─────────────────────────────────────────────
-echo -e "\n${BOLD}=== Validate engine templates ===${NC}\n"
+echo -e "\n${BOLD}=== Validate base skill engine files ===${NC}\n"
 
-TEMPLATES_DIR="$ROOT_DIR/data/engine-templates/skills"
+engine_rules_path() {   # <skill> <engine id>
+    echo "$ROOT_DIR/skills/$1/engines/$2/references/ENGINE_RULES.md"
+}
 
-# Check unikit templates
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "GODOT_NET_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit/$tpl"
-    if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit/$tpl"
-    else
-        fail "engine-templates/skills/unikit/$tpl — missing or empty"
-    fi
+for er_skill in unikit unikit-architecture unikit-verify unikit-plan; do
+    for er_engine in unity godot godot-net unreal-engine-5; do
+        tpl_path="$(engine_rules_path "$er_skill" "$er_engine")"
+        if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
+            pass "skills/$er_skill/engines/$er_engine/references/ENGINE_RULES.md"
+        else
+            fail "skills/$er_skill/engines/$er_engine/references/ENGINE_RULES.md — missing or empty"
+        fi
+    done
 done
 
-# Check unikit-architecture templates
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "GODOT_NET_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit-architecture/$tpl"
+# unikit-docs has no godot-net file: godot-net inherits from godot via ENGINE_REGISTRY parent.
+for er_engine in unity godot unreal-engine-5; do
+    tpl_path="$(engine_rules_path unikit-docs "$er_engine")"
     if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit-architecture/$tpl"
+        pass "skills/unikit-docs/engines/$er_engine/references/ENGINE_RULES.md"
     else
-        fail "engine-templates/skills/unikit-architecture/$tpl — missing or empty"
-    fi
-done
-
-# Check unikit-docs templates
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit-docs/$tpl"
-    if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit-docs/$tpl"
-    else
-        fail "engine-templates/skills/unikit-docs/$tpl — missing or empty"
-    fi
-done
-
-# Check unikit-verify templates
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "GODOT_NET_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit-verify/$tpl"
-    if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit-verify/$tpl"
-    else
-        fail "engine-templates/skills/unikit-verify/$tpl — missing or empty"
-    fi
-done
-
-# Check unikit-plan templates
-# All four engines carry a planning vocabulary. unikit-docs above is the only
-# 3-of-4 list left, and deliberately so: engines.ts sends godot-net to the shared
-# GODOT_RULES.md for docs, so no GODOT_NET_RULES.md exists for that skill.
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "GODOT_NET_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit-plan/$tpl"
-    if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit-plan/$tpl"
-    else
-        fail "engine-templates/skills/unikit-plan/$tpl — missing or empty"
+        fail "skills/unikit-docs/engines/$er_engine/references/ENGINE_RULES.md — missing or empty"
     fi
 done
 
 # ─────────────────────────────────────────────
 # Part 4a2: Validate `<!-- unikit-additional-sections -->` tags are balanced
-# Engine templates in data/engine-templates/skills/unikit/ MAY declare an
+# The engine files of skills/unikit/ (engines/<id>/references/ENGINE_RULES.md) MAY declare an
 # optional block of Stack Selection subsections wrapped in
 # `<!-- unikit-additional-sections -->` ... `<!-- /unikit-additional-sections -->`
 # HTML comments. The /unikit SKILL.md step 8 scans for that exact pair —
@@ -450,9 +423,9 @@ done
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}=== Validate unikit-additional-sections tag balance ===${NC}\n"
 
-for tpl_path in "$TEMPLATES_DIR/unikit"/*.md; do
+for tpl_path in "$ROOT_DIR"/skills/unikit/engines/*/references/ENGINE_RULES.md; do
     [[ -f "$tpl_path" ]] || continue
-    tpl_name=$(basename "$tpl_path")
+    tpl_name=$(basename "$(dirname "$(dirname "$tpl_path")")")
     # grep -c outputs the count on stdout AND exits 1 when count is 0,
     # so `|| true` only swallows the exit code while still capturing "0".
     OPEN_COUNT=$(grep -c '<!-- unikit-additional-sections -->' "$tpl_path" 2>/dev/null || true)
@@ -4474,7 +4447,7 @@ fi
 # (PL-2) Zero occurrences of the pre-merge file names anywhere in the delivered
 # surfaces. This is the guard RISK-007 says the suite never had: before it, a
 # half-applied rename left 17 files broken silently and nothing turned red.
-# Scope is skills/**, subagents/* and data/** (UNITY_RULES.md lives there). docs/**
+# Scope is skills/** (the engine files of the base skills live there), subagents/* and data/**. docs/**
 # is deliberately OUT of scope — the documentation is rewritten by tasks 15-16, and a
 # second guard over it would be a second owner of one fact; those tasks carry an
 # explicit grep in their acceptance criteria instead.
@@ -6508,15 +6481,15 @@ fi
 # exactly the name drift the CK-* block removed. New vars only where none exists.
 ED_MODE_FULL="$ROOT_DIR/skills/unikit-plan/references/mode-full.md"
 ED_MODE_FAST="$ROOT_DIR/skills/unikit-plan/references/mode-fast.md"
-ED_PLAN_TPL="$ROOT_DIR/data/engine-templates/skills/unikit-plan/UNITY_RULES.md"
+ED_PLAN_TPL="$ROOT_DIR/skills/unikit-plan/engines/unity/references/ENGINE_RULES.md"
 # The four-engine list is a SECOND variable, not a widened ED_PLAN_TPL: ED-15 reads the
 # scalar and is Unity-only by design (see its block), so turning this name into an array
 # would take it down under `set -u`.
 ED_PLAN_TPLS=(
-    "$ROOT_DIR/data/engine-templates/skills/unikit-plan/UNITY_RULES.md"
-    "$ROOT_DIR/data/engine-templates/skills/unikit-plan/GODOT_RULES.md"
-    "$ROOT_DIR/data/engine-templates/skills/unikit-plan/GODOT_NET_RULES.md"
-    "$ROOT_DIR/data/engine-templates/skills/unikit-plan/UNREAL_ENGINE_5_RULES.md"
+    "$ROOT_DIR/skills/unikit-plan/engines/unity/references/ENGINE_RULES.md"
+    "$ROOT_DIR/skills/unikit-plan/engines/godot/references/ENGINE_RULES.md"
+    "$ROOT_DIR/skills/unikit-plan/engines/godot-net/references/ENGINE_RULES.md"
+    "$ROOT_DIR/skills/unikit-plan/engines/unreal-engine-5/references/ENGINE_RULES.md"
 )
 ED_IMPLEMENT_WORKER="$ROOT_DIR/subagents/unikit-implement-worker.md"
 
@@ -6662,7 +6635,8 @@ ED8_STUB_BANNER='pending real-project validation'
 ED8_AFFORDANCE='Affordance the editor must offer'
 ED8_WHY=""
 for ed8_tpl in "${ED_PLAN_TPLS[@]}"; do
-    ed8_name="$(basename "$ed8_tpl")"
+    # The engine id of skills/unikit-plan/engines/<id>/references/ENGINE_RULES.md.
+    ed8_name="$(basename "$(dirname "$(dirname "$ed8_tpl")")")"
     if [[ ! -f "$ed8_tpl" || ! -s "$ed8_tpl" ]]; then
         ED8_WHY+=" $ed8_name:missing-or-empty"
         continue
@@ -6671,7 +6645,7 @@ for ed8_tpl in "${ED_PLAN_TPLS[@]}"; do
         grep -qF "$marker" "$ed8_tpl" || ED8_WHY+=" $ed8_name:missing:$marker"
     done
     grep -qF "$ED8_AFFORDANCE" "$ed8_tpl" || ED8_WHY+=" $ed8_name:no-affordance-column"
-    if [[ "$ed8_name" == "UNITY_RULES.md" ]]; then
+    if [[ "$ed8_name" == "unity" ]]; then
         grep -qF "$ED8_STUB_BANNER" "$ed8_tpl" && ED8_WHY+=" $ed8_name:§4-replaced-by-stub"
     else
         grep -qF "$ED8_STUB_BANNER" "$ed8_tpl" || ED8_WHY+=" $ed8_name:no-stub-banner"
@@ -6945,7 +6919,7 @@ fi
 if [[ -z "$ED15_WHY" ]]; then
     pass "ED-15 both new §4 rules present; intro / body / closing counters coherent ($ED15_COUNT rules)"
 else
-    fail "ED-15 §4 drift in UNITY_RULES.md:$ED15_WHY"
+    fail "ED-15 §4 drift in the unity ENGINE_RULES.md of unikit-plan:$ED15_WHY"
 fi
 
 # (ED-16) The `## Editor Target Checks` contract. One node pass (the ED-14 precedent —
@@ -6982,7 +6956,7 @@ fi
 ED16_RESULT=$(node -e '
   const fs=require("fs"), path=require("path");
   const planDir=process.argv[1], verifyDir=process.argv[2];
-  const TPLS=["UNITY_RULES.md","GODOT_RULES.md","GODOT_NET_RULES.md","UNREAL_ENGINE_5_RULES.md"];
+  const TPLS=["unity","godot","godot-net","unreal-engine-5"];
   const KINDS=new Set(["scene","ui","vfx","anim","asset","settings"]);
   const SECTION="## Editor Target Checks";
   const PLAN_S1="## §1 ";
@@ -7011,8 +6985,8 @@ ED16_RESULT=$(node -e '
   };
 
   for (const tpl of TPLS) {
-    const engine=tpl.replace(/_RULES\.md$/,"");
-    const vPath=path.join(verifyDir,tpl), pPath=path.join(planDir,tpl);
+    const engine=tpl;
+    const vPath=path.join(verifyDir,tpl,"references","ENGINE_RULES.md"), pPath=path.join(planDir,tpl,"references","ENGINE_RULES.md");
     if (!fs.existsSync(vPath)) { why.push("missing-file:verify/"+tpl); continue; }
     if (!fs.existsSync(pPath)) { why.push("missing-file:plan/"+tpl); continue; }
     const vText=fs.readFileSync(vPath,"utf8"), pText=fs.readFileSync(pPath,"utf8");
@@ -7036,8 +7010,8 @@ ED16_RESULT=$(node -e '
   }
   if (sections!==4) why.push("sections:"+sections+"/4");
   console.log(why.length ? why.join(" ") : "ok");
-' "$ROOT_DIR/data/engine-templates/skills/unikit-plan" \
-  "$ROOT_DIR/data/engine-templates/skills/unikit-verify" 2>/dev/null || echo "node-error")
+' "$ROOT_DIR/skills/unikit-plan/engines" \
+  "$ROOT_DIR/skills/unikit-verify/engines" 2>/dev/null || echo "node-error")
 
 if [[ "$ED16_RESULT" == "ok" ]]; then
     pass "ED-16 Editor Target Checks in all 4 verify templates: no pre-lifted gate, ⏸️ MANUAL negation stated, A2 + engine-bridges anchors, kind sets match their plan template"
@@ -8758,15 +8732,25 @@ else
     echo "$NN2_HITS" | head -5
 fi
 
-# (NN-3) Layer C. The allowlist above is spent almost entirely here: engine templates are
-# the one shipped surface where snake_case is legitimate, because GDScript and the Unity
-# serialized formats use it. Part 7c scans the source `skills/` tree and never reaches
-# `data/engine-templates/` (a template lands in `references/` only at install time), and
-# engine stop-words are ALLOWED in an engine template anyway, so before this guard nothing
-# looked at layer C at all — which is how seven tool names accumulated in one table there.
-NN3_HITS="$(nn_scan "$ROOT_DIR/data/engine-templates")"
-if [[ -z "$NN3_HITS" ]]; then
-    pass "NN-3 engine templates carry no un-allowlisted lower-snake token (no tool names)"
+# (NN-3) Layer C. The allowlist above is spent almost entirely here: the engine files of the
+# skills (`skills/*/engines/<id>/`) are the one shipped surface where snake_case is legitimate,
+# because GDScript and the Unity serialized formats use it. Engine stop-words are ALLOWED in an
+# engine file, so before this guard nothing looked at layer C at all — which is how seven tool
+# names accumulated in one table there.
+NN3_DIRS=()
+for nn3_dir in "$ROOT_DIR"/skills/*/engines; do
+    [[ -d "$nn3_dir" ]] && NN3_DIRS+=("$nn3_dir")
+done
+NN3_FILES=0
+[[ ${#NN3_DIRS[@]} -gt 0 ]] && NN3_FILES=$(find "${NN3_DIRS[@]}" -type f -name '*.md' | wc -l | tr -d ' ')
+NN3_HITS=""
+for nn3_dir in "${NN3_DIRS[@]}"; do
+    NN3_HITS+="$(nn_scan "$nn3_dir")"
+done
+if [[ "$NN3_FILES" -eq 0 ]]; then
+    fail "NN-3 no skills/*/engines/**/*.md found — the guard has no object left"
+elif [[ -z "$NN3_HITS" ]]; then
+    pass "NN-3 engine files carry no un-allowlisted lower-snake token (no tool names; $NN3_FILES file(s) scanned)"
 else
     fail "NN-3 engine template names a tool (or a new API token needs an allowlist entry):"
     echo "$NN3_HITS" | head -5
@@ -8848,9 +8832,9 @@ fi
 #        says. The `unikit-additional-sections` comments are legitimate and stay out of
 #        scope: they are a parser marker the skill consumes, never content it prints.
 #        Degrades to a fail when it finds no template at all (NN-4 / RT-7 convention).
-SR2_TEMPLATES=("$TEMPLATES_DIR/unikit"/*.md)
+SR2_TEMPLATES=("$ROOT_DIR"/skills/unikit/engines/*/references/ENGINE_RULES.md)
 if [[ ! -e "${SR2_TEMPLATES[0]}" ]]; then
-    fail "SR-2 no data/engine-templates/skills/unikit/*.md found — the guard has no object left"
+    fail "SR-2 no skills/unikit/engines/*/references/ENGINE_RULES.md found — the guard has no object left"
 else
     SR2_HITS="$({ grep -rnE '</?(details|summary|b|br|div|span)( [^>]*)?>' "${SR2_TEMPLATES[@]}" 2>/dev/null || true; })"
     if [[ -z "$SR2_HITS" ]]; then
@@ -13386,6 +13370,63 @@ else
 fi
 
 # ─────────────────────────────────────────────
+# Part 7f11: engine-filter unit tests (scripts/test-engine-filter.mjs)
+# The <!-- unikit:engines … --> blocks: syntax, exact ids, nesting in agent blocks, subagents and injections.
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f11: engine-filter unit tests${NC}"
+
+set +e
+ENGINE_FILTER_OUTPUT=$(node "$ROOT_DIR/scripts/test-engine-filter.mjs" 2>&1)
+ENGINE_FILTER_EXIT=$?
+set -e
+
+if [[ $ENGINE_FILTER_EXIT -eq 0 ]]; then
+    pass "Engine-filter unit tests (EB-u1…EB-u14)"
+    echo "$ENGINE_FILTER_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Engine-filter unit tests (EB-u1…EB-u14)"
+    echo "$ENGINE_FILTER_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 7f12: engine-files unit tests and guards (scripts/test-engine-files.mjs)
+# The engines/<id>/ overlay plan, the clean skill install, and the guards over the engine files of the base skills.
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f12: engine-files unit tests and guards${NC}"
+
+set +e
+ENGINE_FILES_OUTPUT=$(node "$ROOT_DIR/scripts/test-engine-files.mjs" 2>&1)
+ENGINE_FILES_EXIT=$?
+set -e
+
+if [[ $ENGINE_FILES_EXIT -eq 0 ]]; then
+    pass "Engine-files unit tests and guards (EF-u, EF-i, EF-1…EF-4, EB-1)"
+    echo "$ENGINE_FILES_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Engine-files unit tests and guards (EF-u, EF-i, EF-1…EF-4, EB-1)"
+    echo "$ENGINE_FILES_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 7f13: engine set unit tests (scripts/test-engine-set.mjs)
+# The --bridges parser, the code-rule switch under a new engine, the network-failure path (ENS-u1…ENS-u10).
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f13: engine set unit tests${NC}"
+
+set +e
+ENGINE_SET_UNIT_OUTPUT=$(node "$ROOT_DIR/scripts/test-engine-set.mjs" 2>&1)
+ENGINE_SET_UNIT_EXIT=$?
+set -e
+
+if [[ $ENGINE_SET_UNIT_EXIT -eq 0 ]]; then
+    pass "Engine set unit tests (ENS-u1…ENS-u10)"
+    echo "$ENGINE_SET_UNIT_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Engine set unit tests (ENS-u1…ENS-u10)"
+    echo "$ENGINE_SET_UNIT_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
 # Part 7g: validate <!-- unikit:agents --> markers in skills/subagents
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 7g: agent-marker validation${NC}"
@@ -14676,8 +14717,9 @@ es_need() {   # <path under ROOT_DIR> <fixed string> <reason tag>
     { grep -qF -- "$2" "$es_p" || false; } || ES_WHY+=" $3"
 }
 
-# (ES-1) the loops that reinstall or remove an extension's files read the narrowed manifest
-es_need src/cli/commands/update.ts 'filterManifest(' "ES-1:update-loop-unfiltered"
+# (ES-1) the loops that reinstall or remove an extension's files read the narrowed manifest;
+# update reinstalls through reinstallExtensionAssets, which reads the narrowed manifest
+es_need src/cli/commands/update.ts 'reinstallExtensionAssets(' "ES-1:update-loop-not-shared"
 es_need src/core/installer/agent-removal.ts 'filterManifest(' "ES-1:agent-removal-unfiltered"
 es_need src/core/extension-ops.ts 'filterManifest(' "ES-1:extension-ops-unfiltered"
 if [[ -s "$ROOT_DIR/src/cli/commands/update.ts" ]] \
@@ -14962,6 +15004,23 @@ else
 fi
 
 # ─────────────────────────────────────────────
+# Part 10c: engine set smoke tests (scripts/test-engine-set.sh, ENS-1…ENS-10)
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 10c: engine set smoke tests${NC}"
+
+child_wait engineset
+ENGINE_SET_SMOKE_OUTPUT="$CHILD_OUTPUT"
+ENGINE_SET_SMOKE_EXIT="$CHILD_EXIT"
+
+if [[ $ENGINE_SET_SMOKE_EXIT -eq 0 ]]; then
+    pass "engine set smoke tests"
+    echo "$ENGINE_SET_SMOKE_OUTPUT" | grep '✓' | sed 's/^/    /'
+else
+    fail "engine set smoke tests"
+    echo "$ENGINE_SET_SMOKE_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
 # Part 9: No legacy settings.json references + LANGUAGE_RULES validation
 # ─────────────────────────────────────────────
 # Skills and subagents now reference .unikit/system/LANGUAGE_RULES.md
@@ -14971,7 +15030,6 @@ echo -e "\n${BOLD}=== Validate language rules setup (no legacy settings.json) ==
 
 LEGACY_PATTERN='\.unikit/settings\.json'
 LEGACY_ERRORS=0
-TPLVAR_ERRORS=0
 
 # All skills must NOT reference legacy settings.json
 for skill_dir in "$ROOT_DIR"/skills/*/; do
@@ -15006,26 +15064,17 @@ for agent_file in "$ROOT_DIR"/subagents/*.md; do
     fi
 done
 
-# Engine templates must NOT reference legacy settings.json, and must NOT carry a
-# {{ }} template variable: `installEngineTemplates` is readTextFile → writeTextFile,
-# so `processTemplate` never runs over them and an unsubstituted variable does not
-# expand — it travels to the user's project as literal text. The whole-directory
-# sweep is the only guard the verify templates have; ED-8 covers one plan template.
+# Engine files of the skills must NOT reference legacy settings.json. They are installed through
+# the skill installer and are substituted like any reference file, so a `{{ }}` variable is fine
+# here; an unresolved one in the installed tree is caught by test-install.sh ("unresolved template
+# placeholders").
 while IFS= read -r -d '' tpl_file; do
     rel_path="${tpl_file#$ROOT_DIR/}"
     if grep -qE "$LEGACY_PATTERN" "$tpl_file" 2>/dev/null; then
         fail "$rel_path — still references legacy .unikit/settings.json"
         LEGACY_ERRORS=$((LEGACY_ERRORS + 1))
     fi
-    if grep -qF '{{' "$tpl_file" 2>/dev/null; then
-        fail "$rel_path — carries a {{ }} template variable (installEngineTemplates writes verbatim; it would reach the user as literal text)"
-        TPLVAR_ERRORS=$((TPLVAR_ERRORS + 1))
-    fi
-done < <(find "$ROOT_DIR/data/engine-templates" -type f -name '*.md' -print0 2>/dev/null)
-
-if [[ $TPLVAR_ERRORS -eq 0 ]]; then
-    pass "no {{ }} template variables in data/engine-templates (installEngineTemplates writes verbatim)"
-fi
+done < <(find "$ROOT_DIR"/skills/*/engines -type f -name '*.md' -print0 2>/dev/null)
 
 # LANGUAGE_RULES_TEMPLATE.md must exist in skills/unikit/references/
 LANG_RULES_TPL="$ROOT_DIR/skills/unikit/references/LANGUAGE_RULES_TEMPLATE.md"

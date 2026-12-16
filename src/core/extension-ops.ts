@@ -1,6 +1,6 @@
 import path from 'path';
 import {
-  copyDirectory, removeDirectory, fileExists, readJsonFile,
+  copyDirectory, removeDirectory, fileExists, readJsonFile, getSkillsDir,
 } from '../utils/fs.js';
 import type { UniKitConfig, ExtensionRecord, AgentInstallation } from './config.js';
 import { getAgentConfig } from './agents.js';
@@ -15,7 +15,7 @@ import {
   type ExtensionSelection,
 } from './extension-selection.js';
 import { findDanglingPreloads, formatDanglingPreload } from './extension-selection-describe.js';
-import { EXTENSION_LOG_COMPONENT } from './constants.js';
+import { EXTENSION_LOG_COMPONENT, SKILL_FILE } from './constants.js';
 import { installSkillWithTransformer } from './installer/skills.js';
 import {
   installExtensionSkills, removeExtensionSkills,
@@ -96,10 +96,13 @@ async function installExtensionFilesForAgent(
 
     for (const [skillPath, baseName] of Object.entries(manifest.replaces)) {
       const sourceDir = path.join(extensionDir, skillPath);
+      // The replacement gets the engine files of the base skill for the paths it did not bring (DEC-005).
+      const baseSourceDir = path.join(getSkillsDir(), baseName);
+      const engineFallbackDir = await fileExists(path.join(baseSourceDir, SKILL_FILE)) ? baseSourceDir : undefined;
       try {
         await installSkillWithTransformer(
           sourceDir, baseName, projectDir, agent.skillsDir,
-          agent.id, agentConfig, engineId, mcpBridgeCode,
+          agent.id, agentConfig, engineId, mcpBridgeCode, { engineFallbackDir },
         );
       } catch (error) {
         console.warn(`Warning: Could not install replacement skill "${baseName}": ${error}`);

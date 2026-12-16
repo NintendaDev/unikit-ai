@@ -1,18 +1,18 @@
-# Engine Rules: Godot 4 .NET
+# Engine Rules: Godot 4
 
-Engine planning vocabulary for Godot 4 .NET projects. This file tells the `unikit-plan` skill **how to write a plan** for this engine — how the neutral `Editor:` grammar resolves into Godot concepts, which placeholders the plan templates expand to, and when a change belongs in `Editor:` rather than `Files:`.
+Engine planning vocabulary for Godot 4 projects. This file tells the `unikit-plan` skill **how to write a plan** for this engine — how the neutral `Editor:` grammar resolves into Godot concepts, which placeholders the plan templates expand to, and when a change belongs in `Editor:` rather than `Files:`.
 
 ## §1 Kind → concept
 
-The `Editor:` line is `Editor: [kind] <container> → <target> : <action>`. For Godot .NET, `<container>` and `<target>` resolve as follows:
+The `Editor:` line is `Editor: [kind] <container> → <target> : <action>`. For Godot, `<container>` and `<target>` resolve as follows:
 
 | Kind | Container | Target | Typical assets | Affordance the editor must offer |
 |------|-----------|--------|----------------|----------------------------------|
-| `scene` | a `.tscn` scene, including an inherited scene | a node by path from the scene root (`/Main/Child`), or the C# class attached to it — a class deriving from the node type | `.tscn` | rebuild the node tree · attach / detach a script · write an exported property · wire a node path or a resource reference |
+| `scene` | a `.tscn` scene, including an inherited scene | a node by path from the scene root (`/Main/Child`), or the script attached to it | `.tscn` | rebuild the node tree · attach / detach a script · write an exported property · wire a node path or a resource reference |
 | `ui` | a Control subtree inside a `.tscn`, or a Theme resource | a Control node by path, or a theme property / StyleBox | `.tscn`, `.tres` | build a Control layout · set anchors and rectangle · apply a theme override · read the control tree back |
 | `vfx` | a particle node, a `.gdshader`, or a ShaderMaterial | the emitter, a shader uniform, or a material parameter | `.gdshader`, `.tres` | retune a named property on a particle node, shader or material · read the tuned value back |
 | `anim` | an AnimationPlayer / AnimationTree, or an animation resource | a track, a key, or a state / transition | `.tres`, `.res` | create or edit an animation resource · add a track or a key · add a state or a transition |
-| `asset` | a `.tres` / `.res` Resource, including a custom C# Resource marked `[GlobalClass]` — that attribute is what makes the `.tres` typed and creatable from the editor | the resource itself, or one of its exported fields | `.tres`, `.res` | create a resource of a named type · write an exported field · read it back |
+| `asset` | a `.tres` / `.res` Resource, including a custom Resource type | the resource itself, or one of its exported fields | `.tres`, `.res` | create a resource of a named type · write an exported field · read it back |
 | `settings` | Project Settings (physically `project.godot`) | a physics or rendering layer, an autoload, an input action, a feature-tag override | `project.godot` | register an entry on a settings page · read the page back |
 
 Default kind is `scene` — use it when the change is a plain scene edit and no more specific kind applies.
@@ -25,22 +25,20 @@ The **Affordance** column is what the plan checks against the live catalog: it n
 
 ## §2 Language & layout
 
-Placeholder values for the plan templates in `references/TASK-FORMAT.md`:
+Placeholder values for the plan templates in `{{skills_dir}}/{{self_name}}/references/TASK-FORMAT.md`:
 
-| Placeholder | Godot .NET value |
-|-------------|------------------|
-| code fence (`<lang>`) | `csharp` |
-| source extension (`<ext>`) | `cs` |
+| Placeholder | Godot value |
+|-------------|-------------|
+| code fence (`<lang>`) | `gdscript` |
+| source extension (`<ext>`) | `gd` |
 | content root (`<content-root>`) | `res://` |
 | DI binding form | an autoload — registered on the Autoload settings page, stored in the autoload section of `project.godot` |
-
-C# specifics that shape a plan on this engine: a node script is a `partial` class deriving from its node type; a resource type is exposed to the editor with `[GlobalClass]`; the assembly and its references are declared in the project's `.csproj`. Those two halves are planned differently and the pair is worth stating outright — **editing `.csproj` is `Files:`, registering an autoload on the settings page is `Editor:`**, even though both are "wiring".
 
 Use these verbatim when writing `Files:` lines, `## Technical Context` code blocks, and the `### DI BINDINGS` subsection. Do not invent alternatives — if a project's stack differs (a service locator, a different content root), the project's own `.unikit/DESCRIPTION.md` wins over this table.
 
 ## §3 When to write `Editor:`
 
-Write an `Editor:` line when the change touches the editor's **serialized state**. Eight concrete signals for Godot .NET — any one of them is enough:
+Write an `Editor:` line when the change touches the editor's **serialized state**. Eight concrete signals for Godot — any one of them is enough:
 
 1. A node is added to, removed from, or reparented inside a scene.
 2. A script is attached to a node, or detached from it.
@@ -51,7 +49,7 @@ Write an `Editor:` line when the change touches the editor's **serialized state*
 7. A material, shader, particle system, or animation resource is created or retuned.
 8. A physics or rendering layer, an autoload, or an input action is registered on a Project Settings page.
 
-**Negative rule.** C# is source, so writing or changing a `.cs` file is always `Files:`, never `Editor:` — **whatever route ends up writing the file**. Choosing the write route belongs to the implementer, not to the planner, and it does not turn a source file into an editor target. The only criterion is the one in the neutral principles: the boundary is serialized editor state. Editing a plain text or config file likewise stays in `Files:` — a `.cs`, a `.csproj`, a `.json`, a `.md`, a `.cfg` is not editor state even though it lives under `res://`. Writing a class that will later be attached to a node is `Files:` (the attaching is the `Editor:` half).
+**Negative rule.** Writing or changing a `.gd` source file is always `Files:`, never `Editor:` — **whatever route ends up writing the file**. Choosing the write route belongs to the implementer, not to the planner, and it does not turn a source file into an editor target. The only criterion is the one in the neutral principles: the boundary is serialized editor state. Editing a plain text or config file likewise stays in `Files:` — a `.gd`, a `.json`, a `.md`, a `.cfg` is not editor state even though it lives under `res://`. Writing a script that will later be attached to a node is `Files:` (the attaching is the `Editor:` half).
 
 ## §4 Engine planning pitfalls
 
@@ -73,7 +71,6 @@ Whether the `direct` value of `Editor tasks` (a plain text edit of the serialize
 | Format | Feasibility | Bounds |
 |--------|-------------|--------|
 | `project.godot` | 🟢 acceptable | a plain text config file; editing it directly is safe |
-| `.csproj` | 🟢 acceptable | ordinary XML — but it is `Files:`, not an editor target |
 | `.tres` / `.res` in text form | 🟢 acceptable | a stable text format |
 | `.tscn` | 🟡 editor may not reload | the format is text and tolerates even adding nodes, but a file written behind the editor's back may not be re-read by it — diagnostics and validation then describe the previous state (a stale read; the detector is in `.unikit/system/dev-principles.md`). Prefer the route through the editor; `direct` is defensible when no other route exists |
 | `.gdshader` | 🟢 acceptable | plain text — but editing a shader as a file is `Files:`; the `Editor:` half is wiring the material |

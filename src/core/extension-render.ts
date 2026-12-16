@@ -1,4 +1,5 @@
 import { applyAgentFilter } from './agent-filter.js';
+import { applyEngineFilter } from './engine-filter.js';
 import { getAgentConfig } from './agents.js';
 import type { AgentInstallation } from './config.js';
 import { EXTENSION_POINT_ANCHOR_OPEN, EXTENSION_REFERENCE_PLACEHOLDER } from './constants.js';
@@ -7,8 +8,9 @@ import { buildEngineVars, buildTemplateVars, processTemplate } from './template.
 import { getTransformer } from './transformer.js';
 
 // The text of an extension block or reference file goes through the same steps the text of the base
-// skill goes through at install time, in the same order: the agent filter, the `{{…}}` variables,
-// then the agent transformer's reference rewrite (today only Codex has one: `/unikit-*` → `$unikit-*`).
+// skill goes through at install time, in the same order: the agent filter (block mode), the engine
+// filter (both modes), the `{{…}}` variables, then the agent transformer's reference rewrite (today
+// only Codex has one: `/unikit-*` → `$unikit-*`).
 // A pure function of its inputs — the caller reads and writes files.
 
 export interface RenderContext {
@@ -52,6 +54,13 @@ export function renderExtensionText(raw: string, ctx: RenderContext, mode: 'bloc
     } catch (error) {
       return { ok: false, reason: 'render-failed', detail: error instanceof Error ? error.message : String(error) };
     }
+  }
+
+  // Engine blocks work in both modes; an unknown engine drops every including block.
+  try {
+    text = applyEngineFilter(text, ctx.engine).content;
+  } catch (error) {
+    return { ok: false, reason: 'render-failed', detail: error instanceof Error ? error.message : String(error) };
   }
 
   const unresolved: string[] = [];

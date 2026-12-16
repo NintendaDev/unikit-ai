@@ -9,12 +9,11 @@ import {
   buildManagedSubagentsState, updateSubagents,
   type SubagentUpdateEntry,
 } from '../../core/installer/subagents.js';
-import { installEngineTemplates, installCliContract, installGateResultContract, installUltraPlanReadContract, installResearchLinkContract, installPlanBoundariesContract, installMergeAnalysisContract, installBalanceHandbackContract, installPrototypeProfileContract, installDevPrinciples, installGamedesignSystemAssets, installGenreProfiles, installModulesYml } from '../../core/installer/system-assets.js';
+import { installCliContract, installGateResultContract, installUltraPlanReadContract, installResearchLinkContract, installPlanBoundariesContract, installMergeAnalysisContract, installBalanceHandbackContract, installPrototypeProfileContract, installDevPrinciples, installGamedesignSystemAssets, installGenreProfiles, installModulesYml } from '../../core/installer/system-assets.js';
 import { installResearchHashScript, installSubagentArgumentsContract, installSubagentRolesContract, installTestRunWidthContract, installTreeHashScript, installUserQuestionsContract } from '../../core/installer/system-contracts.js';
 import { installKimiSubagentModelsTemplate } from '../../core/installer/kimi-subagent-models.js';
 import { injectMcpRules } from '../../core/installer/mcp-injection.js';
 import { collectManagedGrantPrefixes } from '../../core/bridges/grants.js';
-import { installExtensionSkills, installExtensionSubagents } from '../../core/installer/extensions.js';
 import { syncAllModules } from '../../core/installer/rules-sync.js';
 import { runProjectMemoryMigrations } from '../../core/memory-migrations/index.js';
 import { renderSyncRulesEvents } from './rules.js';
@@ -31,15 +30,14 @@ import { exitOnSharedSkillsDir } from '../guards.js';
 import { fileExists } from '../../utils/fs.js';
 import { collectReplacedSkills } from '../../core/extension-ops.js';
 import { refreshExtensions } from '../../core/extension-refresh.js';
-import { filterManifest, ExtensionSelectionCancelled } from '../../core/extension-selection.js';
-import { loadExtensionManifest, getExtensionDir } from '../../core/extensions.js';
+import { ExtensionSelectionCancelled } from '../../core/extension-selection.js';
 import { createRegistry } from '../../core/registry/index.js';
 import { logInfo } from '../../utils/log.js';
 import { applyExtensionInjections, injectionInputFromConfig } from '../../core/extension-injections.js';
 import { reinstallExtensionAssets } from '../../core/extension-ops.js';
 import {
   formatReason, groupEntriesByStatus, bootstrapNewSkillModuleRules,
-  withoutRenameTargets, warnRenamedSkillContext, extensionsReplacingRenamedSkills,
+  withoutRenameTargets, warnRenamedSkillContext,
 } from './update-helpers.js';
 import { recomputeSelection } from './update-bridges.js';
 import { printInjectionReport } from './injection-report.js';
@@ -211,8 +209,6 @@ export async function runUpdateCommand(projectDir: string, options: UpdateComman
       entriesByAgent.set(agent.id, result.entries);
     }
 
-    // Install/refresh engine templates
-    await installEngineTemplates(projectDir, engineId, config.agents);
     await warnRenamedSkillContext(projectDir, installedUnion);
 
     // Update subagents per agent
@@ -229,31 +225,10 @@ export async function runUpdateCommand(projectDir: string, options: UpdateComman
       }
     }
 
-    // Reinstall extension skills and subagents (recover if missing after base updates)
+    // Reinstall every extension's skills, replacements and subagents from .unikit/extensions/ — what the
+    // selection left on only (`filterManifest` inside). Replacements are reinstalled on every run (DEC-006).
     if (extensions.length > 0) {
-      for (const ext of extensions) {
-        const extManifest = await loadExtensionManifest(getExtensionDir(projectDir, ext.name));
-        if (!extManifest) continue;
-
-        // Only what the selection left on: a skill or subagent the user switched off stays out.
-        const selected = filterManifest(extManifest, ext.selection);
-        const extensionDir = getExtensionDir(projectDir, ext.name);
-        for (const agent of config.agents) {
-          if (selected.skills?.length) {
-            await installExtensionSkills(projectDir, agent, extensionDir, selected.skills, engineId, mcpBridgeCode);
-          }
-          if (selected.subagents?.length) {
-            await installExtensionSubagents(projectDir, agent, extensionDir, selected.subagents, engineId, mcpBridgeCode);
-          }
-        }
-      }
-    }
-
-    // A base skill that was renamed lost the replacement an extension had put into its directory: put it back
-    // under the new base name (the extension's own manifest and record already read the new name).
-    const renamedReplacements = extensionsReplacingRenamedSkills(extensions, installedUnion);
-    if (renamedReplacements.length > 0) {
-      await reinstallExtensionAssets({ projectDir, engine: engineId, mcpBridgeCode, agents: config.agents, extensions: renamedReplacements });
+      await reinstallExtensionAssets({ projectDir, engine: engineId, mcpBridgeCode, agents: config.agents, extensions });
     }
 
     // Inject MCP tool permissions (after all skills — base + extension — are installed)

@@ -127,6 +127,28 @@ export const GENRES_COMMANDS: CommandEntry[] = [
   },
 ];
 
+// --- Engine commands ---
+//
+// `engine set` switches the project to another engine (DEC-007, DEC-021). Exit codes are a SUBSET of
+// the unified rules codes: 0 · 1 · 2 · 3 · 8.
+
+export const ENGINE_SET_EXIT_CODES: ExitCodeEntry[] = [
+  { code: 0, meaning: 'Success, or the project is already on that engine (nothing is written)' },
+  { code: 1, meaning: 'No `.unikit.json` in the current folder' },
+  { code: 2, meaning: 'Rules registry unreachable — the engine was not changed (every registry read happens before the first write)' },
+  { code: 3, meaning: 'Unknown engine id, unknown bridge id in `--bridges`, a malformed `--bridges` list, or no `--bridges` without a terminal while the new engine has bridges' },
+  { code: 8, meaning: 'Project out of date — run `unikit-ai update` first' },
+];
+
+export const ENGINE_COMMANDS: CommandEntry[] = [
+  {
+    command: 'unikit-ai engine set <id>',
+    description: 'Switch the project to another engine (an engine id as `init` offers them; an unknown id lists the known ones). Asks which bridges of the new engine to select (pre-checked: the bridges both engines share, otherwise the package default) or takes them from `--bridges`; drops the bridges of the previous engine from the selection and removes their entries from the agent settings files (a command-line bridge has no entry and is never removed by name); fetches the `code` rules installed from the registry again for the new engine without a version check, keeps a locally edited rule with a warning, removes a rule the new engine does not have (with its reference files), and leaves `source: local` rules, bridge rules and the `gamedesign` module alone; writes `engine` to `.unikit.json`; then runs a normal `unikit-ai update` (skills, subagents, extensions and their replacements, grants, injections, bridge rules and notes, system files, the rules index). Editing `.unikit.json` by hand and running `update` keeps working but leaves the previous bridges selected.',
+    flags: ['--bridges <ids>|none'],
+    outputFormat: 'Human-readable: one summary line `Engine: <from> → <to>. Bridges: <ids|none>. Code rules: N refetched, M removed, K kept.` followed by the update report. Exit 0 also when the engine is already the requested one.',
+  },
+];
+
 // --- General CLI commands ---
 
 export const GENERAL_COMMANDS: CommandEntry[] = [
@@ -137,7 +159,7 @@ export const GENERAL_COMMANDS: CommandEntry[] = [
   {
     command: 'unikit-ai update',
     description: 'Update installed skills, agents, and rules to latest version. New or missing MCP / bridge rules require a fresh choice with both stdin/stdout attached to a terminal; non-TTY runs leave them pending and saved refusals are preserved. --force does not consent to new provider rules. To update the CLI package itself, run `unikit-ai self-update`.',
-    flags: ['--force'],
+    flags: ['--force', '--install-new', '--skip-new'],
   },
   {
     command: 'unikit-ai self-update',
@@ -190,6 +212,30 @@ export function generateCliContractMarkdown(): string {
   lines.push('Genre profiles are a bundled, read-only catalog. Genres reuse the exit-code table above but only ever return codes **0** (success), **1** (not found / no `.unikit.json`), and **3** (invalid args) — there is no network (exit 2) and no migration gate (exit 8).');
   lines.push('');
   for (const cmd of GENRES_COMMANDS) {
+    lines.push(`### \`${cmd.command}\``);
+    lines.push('');
+    lines.push(cmd.description);
+    if (cmd.flags && cmd.flags.length > 0) {
+      lines.push(`Flags: ${cmd.flags.map(f => `\`${f}\``).join(', ')}`);
+    }
+    if (cmd.outputFormat) {
+      lines.push(`Output: ${cmd.outputFormat}`);
+    }
+    lines.push('');
+  }
+
+  // Engine commands
+  lines.push('## Engine Commands');
+  lines.push('');
+  lines.push('`engine set` reuses the exit-code table above but only ever returns the codes below.');
+  lines.push('');
+  lines.push('| Code | Meaning |');
+  lines.push('|------|---------|');
+  for (const entry of ENGINE_SET_EXIT_CODES) {
+    lines.push(`| ${entry.code} | ${entry.meaning} |`);
+  }
+  lines.push('');
+  for (const cmd of ENGINE_COMMANDS) {
     lines.push(`### \`${cmd.command}\``);
     lines.push('');
     lines.push(cmd.description);

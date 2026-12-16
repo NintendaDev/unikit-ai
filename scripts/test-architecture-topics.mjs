@@ -286,6 +286,8 @@ const READERS_FLOOR = 17;
 const EXEMPT = [
   'skills/unikit-architecture/', 'skills/unikit/', 'skills/unikit-help/', 'skills/unikit-memory/', 'skills/unikit-rules/', 'skills/unikit-evolve/',
   'skills/unikit-roadmap/SKILL.md', 'skills/unikit-verify/references/CONTEXT-GATES-AND-OWNERSHIP.md', 'skills/unikit-docs/references/DOC-TEMPLATES.md',
+  // Engine files of unikit-verify: the skill is a listed reader; ART-11 pins their deferral text.
+  'skills/unikit-verify/engines/',
 ];
 
 guard('ART-6', 'readers: every reader of the root says how it loads the topics', (t) => {
@@ -410,8 +412,8 @@ guard('ART-11', 'the two gaps (fix, coordinator), the engine checks and the prot
     t.has(text, 'changed files', `${sidecar} names the changed files`);
   }
   t.has(read('subagents/unikit-architecture-sidecar.md'), 'backed by specific rules from the `.unikit/ARCHITECTURE.md` root or a loaded topic', 'the sidecar reports only breaches of a written rule, topic included');
-  for (const engine of ['UNITY', 'GODOT', 'GODOT_NET', 'UNREAL_ENGINE_5']) {
-    t.has(read(`data/engine-templates/skills/unikit-verify/${engine}_RULES.md`), 'topic files matched to the changed files', `${engine}_RULES.md defers to root and topics`);
+  for (const id of ['unity', 'godot', 'godot-net', 'unreal-engine-5']) {
+    t.has(read(`skills/unikit-verify/engines/${id}/references/ENGINE_RULES.md`), 'topic files matched to the changed files', `${id} ENGINE_RULES.md defers to root and topics`);
   }
   const profile = read('data/prototype-profile.md');
   t.has(profile, '(the root or a loaded topic)', 'the prototype profile accepts a prohibition in a loaded topic');

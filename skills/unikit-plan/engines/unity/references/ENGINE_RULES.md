@@ -25,7 +25,7 @@ The **Affordance** column is what the plan checks against the live catalog: it n
 
 ## §2 Language & layout
 
-Placeholder values for the plan templates in `references/TASK-FORMAT.md`:
+Placeholder values for the plan templates in `{{skills_dir}}/{{self_name}}/references/TASK-FORMAT.md`:
 
 | Placeholder | Unity value |
 |-------------|-------------|

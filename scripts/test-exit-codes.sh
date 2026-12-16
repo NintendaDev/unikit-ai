@@ -45,6 +45,7 @@ RULES_TEST_FILES=(
     "$SCRIPT_DIR/test-rules-registry-status.sh"
     "$SCRIPT_DIR/test-rules-migrate.sh"
     "$SCRIPT_DIR/test-registry-format.sh"
+    "$SCRIPT_DIR/test-engine-set.sh"
 )
 
 # Extract the set of exit codes referenced by the rules test suite.

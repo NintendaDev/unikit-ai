@@ -7,7 +7,7 @@
 
 import path from 'path';
 import {
-  copyDirectory, getSkillsDir, ensureDir, listDirectories,
+  getSkillsDir, ensureDir, listDirectories,
   writeTextFile, removeDirectory, fileExists, readTextFile, listFilesRecursive,
 } from '../../utils/fs.js';
 import type { AgentInstallation, ManagedSkillState } from '../config.js';
@@ -22,6 +22,8 @@ import { renamedTo } from '../skill-renames.js';
 import { logInfo } from '../../utils/log.js';
 import { loadSourceForAgent, warnActionFailed, isMarkdownFile } from './shared.js';
 import { resolveSkillPaths, hashInstalledSkill, computeSourceHashWithTemplate } from './hashing.js';
+import { writeSkillTree } from './skill-tree.js';
+import { applyEngineFilter } from '../engine-filter.js';
 
 // --- Types ---
 
@@ -163,13 +165,16 @@ export async function installSkillWithTransformer(
   agentConfig: ReturnType<typeof getAgentConfig>,
   engineId?: string,
   mcpBridgeCode?: string | null,
+  options: { engineFallbackDir?: string } = {},
 ): Promise<void> {
   const transformer = getTransformer(agentId);
   const skillMdPath = path.join(sourceSkillDir, SKILL_FILE);
-  const content = await loadSourceForAgent(skillMdPath, agentId);
-  if (!content) {
+  const loaded = await loadSourceForAgent(skillMdPath, agentId);
+  if (!loaded) {
     throw new Error(`SKILL.md not found in ${sourceSkillDir}`);
   }
+  // Agent filter (inside loadSourceForAgent) → engine filter → transformer → `{{…}}`.
+  const content = applyEngineFilter(loaded, engineId).content;
 
   const fmName = extractFrontmatterName(content);
   const adjustedContent = (fmName && fmName !== skillName) ? replaceFrontmatterName(content, skillName) : content;
@@ -184,26 +189,28 @@ export async function installSkillWithTransformer(
     const targetPath = path.join(projectDir, agentConfig.configDir, result.targetDir, result.targetName);
     await writeTextFile(targetPath, processTemplate(result.content, vars));
 
-    const sourceRefsDir = path.join(sourceSkillDir, REFERENCES_DIR_NAME);
-    if (await fileExists(sourceRefsDir)) {
-      const targetRefsDir = path.join(projectDir, agentConfig.configDir, result.targetDir, REFERENCES_DIR_NAME);
-      await copyDirectory(sourceRefsDir, targetRefsDir);
-      // Parity with the non-flat branch: flat references previously skipped
-      // {{}} substitution (latent gap) and invocation rewriting. No agent is
-      // flat today, so this is forward insurance.
+    const targetRefsDir = path.join(projectDir, agentConfig.configDir, result.targetDir, REFERENCES_DIR_NAME);
+    // The references/ part of the planned tree only (engine files included); an empty result is fine.
+    // Parity with the non-flat branch: substitution and invocation rewriting run over it. No agent is
+    // flat today, so this is forward insurance.
+    await removeDirectory(targetRefsDir);
+    await writeSkillTree(sourceSkillDir, path.join(projectDir, agentConfig.configDir, result.targetDir), {
+      skillName, engineId, fallbackDir: options.engineFallbackDir, clean: false,
+      filter: rel => rel.startsWith(`${REFERENCES_DIR_NAME}/`),
+    });
+    if (await fileExists(targetRefsDir)) {
       await rewriteReferenceInvocations(transformer, targetRefsDir);
       await processSkillTemplates(targetRefsDir, agentConfig, engineId, mcpBridgeCode, skillName);
     }
   } else {
     const targetSkillDir = path.join(projectDir, skillsDir, result.targetDir);
-    await copyDirectory(sourceSkillDir, targetSkillDir);
-    // Always overwrite the copied SKILL.md with the transformer/filter output —
-    // `content` is already post-agent-filter, so even when the transformer
-    // returns it unchanged (DefaultTransformer), the raw source from
-    // copyDirectory must be replaced so guarded blocks and their markers do
-    // not leak into the installed file.
+    // A clean folder with the engine files of the project's engine laid over the skill root.
+    await writeSkillTree(sourceSkillDir, targetSkillDir, { skillName, engineId, fallbackDir: options.engineFallbackDir });
+    // `writeSkillTree` never writes the root SKILL.md; it is written here from the transformer
+    // output — `content` is already post-agent-filter and post-engine-filter, so guarded blocks and
+    // their markers do not leak into the installed file.
     await writeTextFile(path.join(targetSkillDir, SKILL_FILE), result.content);
-    // Reference `.md` files are copied verbatim by copyDirectory; rewrite them
+    // Reference `.md` files are written through the engine filter only; rewrite them
     // for agents that rewrite references (codex invocations, kimi subagent
     // type). The root SKILL.md is excluded (already rewritten above). No-op for
     // default agents.
@@ -398,10 +405,10 @@ export async function updateSkills(
 
   const skillsToInstall = updatableSkills.filter(skillName => shouldInstall.get(skillName)?.install === true);
 
-  // Clean-replace on ANY reinstall decision, not only --force. copyDirectory
-  // overwrites the files the package still ships, but leaves behind reference
-  // files that were renamed or dropped upstream — they would otherwise survive
-  // in the project forever. The trade-off is deliberate: if an install then
+  // Clean-replace on ANY reinstall decision, not only --force. Reference files
+  // that were renamed or dropped upstream would otherwise survive in the project
+  // forever (`writeSkillTree` cleans the folder of every install too; this also
+  // covers the flat layout, where the skill is a file next to its references). The trade-off is deliberate: if an install then
   // fails (try/catch above), the skill is absent rather than stale, and the next
   // run picks it up via 'missing-installed-artifact' — the state self-heals.
   // Extension-replaced skills are already excluded from updatableSkills, and
