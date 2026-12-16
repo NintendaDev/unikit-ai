@@ -1,5 +1,5 @@
 #!/bin/bash
-# Smoke tests: `unikit-ai config get | list | set | unset` (DEC-011…DEC-024) — GC-1…GC-14, GC-16.
+# Smoke tests: `unikit-ai config get | list | set | unset` (DEC-011…DEC-024) — GC-1…GC-14, GC-16, GC-21…GC-25, GC-31.
 #
 # Every case points UNIKIT_GLOBAL_DIR at a folder of its own under $TMPDIR, so the developer's
 # ~/.unikit never changes a result and no case sees another's global file. The project file is the
@@ -290,6 +290,59 @@ assert_exit 4 "GC-16: config edit without a terminal"
 assert_has "$ERR" 'needs a terminal' "GC-16: the error points to config set / config unset"
 assert_has "$ERR" 'config set' "GC-16: ...by name"
 echo "  ✓ GC-16: config edit without a terminal exits 4 and points to config set / config unset"
+
+# ─────────────────────────────────────────────
+# GC-21…GC-25: write failures, extra arguments, --verbose with --json, unset of a section, values with '-'
+# ─────────────────────────────────────────────
+G21FILE="$TMPDIR/global-as-a-file"
+printf 'not a folder\n' > "$G21FILE"
+cli "$P1" "$(normalize_path_for_json "$G21FILE")" config set --global git.branch_prefix x
+assert_exit 5 "GC-21: a global folder that is a file"
+assert_has "$ERR" 'could not write' "GC-21: the error says the file could not be written"
+assert_has_not "$ERR" '    at ' "GC-21: no stack trace"
+echo "  ✓ GC-21: a write that cannot happen exits 5 with a message, no stack trace"
+
+P22=$(new_project gc22)
+cp "$P22/.unikit/config.yaml" "$TMPDIR/gc22-before.yaml"
+cli "$P22" "$G1" config set --project git.base_branch my branch
+assert_exit 3 "GC-22: an extra argument"
+cmp -s "$TMPDIR/gc22-before.yaml" "$P22/.unikit/config.yaml" || fail_with "GC-22: the file is unchanged"
+echo "  ✓ GC-22: an extra argument is refused with exit 3 and nothing is written"
+
+cli "$P1" "$G1" --verbose config get language.ui --json
+assert_exit 0 "GC-23: --verbose config get --json"
+expect_eq "$(cat "$OUT")" '{"value":"ru","source":"project"}' "GC-23: stdout holds the JSON line alone"
+echo "  ✓ GC-23: with --verbose the INFO lines stay off stdout; the JSON line is alone"
+
+cli "$P22" "$G1" config unset --project git
+assert_exit 3 "GC-24: unset of a section"
+assert_has "$ERR" 'is a section' "GC-24: the error names the section"
+cmp -s "$TMPDIR/gc22-before.yaml" "$P22/.unikit/config.yaml" || fail_with "GC-24: the file is unchanged"
+echo "  ✓ GC-24: config unset of a section is refused with exit 3, like set"
+
+cli "$P22" "$G1" config set --project workflow.research_relevance_days -5
+assert_exit 3 "GC-25: a value starting with - without --"
+cli "$P22" "$G1" config set --project workflow.research_relevance_days -- -5
+assert_exit 0 "GC-25: a value starting with - after --"
+assert_has "$P22/.unikit/config.yaml" 'research_relevance_days: -5' "GC-25: the value is written"
+echo "  ✓ GC-25: a value starting with - goes after --; without it the command exits 3"
+
+# ─────────────────────────────────────────────
+# GC-31: a global file that is a symbolic link is written through — the target changes, the link stays
+# ─────────────────────────────────────────────
+G31=$(global_dir gc31)
+REAL31="$TMPDIR/real-gc31"
+mkdir -p "$G31" "$REAL31"
+printf 'git:\n  branch_prefix: a/\n' > "$REAL31/config.yaml"
+if MSYS=winsymlinks:nativestrict ln -s "$REAL31/config.yaml" "$G31/config.yaml" 2> /dev/null && [[ -L "$G31/config.yaml" ]]; then
+    cli "$OUTSIDE" "$G31" config set --global git.branch_prefix b/
+    assert_exit 0 "GC-31: config set --global through a link"
+    [[ -L "$G31/config.yaml" ]] || fail_with "GC-31: the link stays a link"
+    assert_has "$REAL31/config.yaml" 'branch_prefix: b/' "GC-31: the target of the link holds the new value"
+    echo "  ✓ GC-31: a global file that is a symbolic link is written through, the link stays"
+else
+    echo "  ✓ GC-31: SKIP (symbolic links cannot be created here)"
+fi
 
 echo ""
 echo "config smoke tests passed"

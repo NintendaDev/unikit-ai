@@ -20,15 +20,16 @@ import {
   type ConfigLayer, type ConfigLayerName, type ConfigSource,
 } from '../../core/config-layers/layers.js';
 import {
-  ConfigEditError, renderScalar, setValueInText, unsetValueInText, writeConfigTextAtomic,
+  ConfigEditError, ConfigWriteError, renderScalar, setValueInText, unsetValueInText, writeConfigTextAtomic,
 } from '../../core/config-layers/yaml-edit.js';
+import type { CommanderError } from 'commander';
 import { formatGetValue, logPreview } from '../../core/config-layers/format.js';
 import {
   CONFIG_FILE_NAME, CONFIG_KEY_SEPARATOR, CONFIG_LOG_COMPONENT, CONFIG_MESSAGES, EXTENSIONS_SECTION,
   GLOBAL_CONFIG_HEADER,
 } from '../../core/constants-config.js';
 import { UNIKIT_DIR } from '../../core/constants.js';
-import { logInfo } from '../../utils/log.js';
+import { logInfo, setInfoToStderr } from '../../utils/log.js';
 
 export interface ConfigLayerOptions {
   project?: boolean;
@@ -65,8 +66,39 @@ export async function projectDirOf(cwd: string): Promise<string | null> {
   return (await configExists(cwd)) ? cwd : null;
 }
 
-function exitOnFailure(result: ConfigCommandResult): void {
+/**
+ * Runs one config command at the CLI boundary: a failed write is exit 5, any other unexpected error
+ * (an unreadable template of a broken package, an unreadable folder) is its message and exit 1 —
+ * never a stack trace.
+ */
+export async function runAtBoundary(run: () => Promise<ConfigCommandResult>): Promise<void> {
+  let result: ConfigCommandResult;
+  try {
+    result = await run();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    result = failWith(error instanceof ConfigWriteError ? EXIT.VALIDATION_FAILED : EXIT.NOT_FOUND, message);
+  }
   if (result.code !== EXIT.SUCCESS) process.exit(result.code);
+}
+
+/**
+ * Exit of commander's own argument errors (too many arguments, an unknown option such as a value
+ * `-5` written before `--`): exit 3 like every other invalid argument of `config`; help stays 0.
+ */
+export function exitOnArgumentError(error: CommanderError): never {
+  process.exit(error.exitCode === EXIT.SUCCESS ? EXIT.SUCCESS : EXIT.INVALID_ARGS);
+}
+
+/** stdout of a `--json` read is the answer alone: INFO lines of `--verbose` go to stderr. */
+async function withJsonStdout<T>(json: boolean | undefined, run: () => Promise<T>): Promise<T> {
+  if (!json) return run();
+  setInfoToStderr(true);
+  try {
+    return await run();
+  } finally {
+    setInfoToStderr(false);
+  }
 }
 
 // =====================================================================
@@ -79,6 +111,10 @@ export async function runConfigGet(
   options: ConfigReadOptions = {},
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ConfigCommandResult> {
+  return withJsonStdout(options.json, () => readOneKey(cwd, key, options, env));
+}
+
+async function readOneKey(cwd: string, key: string, options: ConfigReadOptions, env: NodeJS.ProcessEnv): Promise<ConfigCommandResult> {
   const layerChoice = readLayerOf(options);
   if (!layerChoice.ok) return failWith(EXIT.INVALID_ARGS, CONFIG_MESSAGES.bothFlags);
 
@@ -101,7 +137,7 @@ export async function runConfigGet(
 }
 
 export async function configGetCommand(key: string, options: ConfigReadOptions = {}): Promise<void> {
-  exitOnFailure(await runConfigGet(process.cwd(), key, options));
+  await runAtBoundary(() => runConfigGet(process.cwd(), key, options));
 }
 
 // =====================================================================
@@ -149,6 +185,12 @@ export function editFailure(key: string, error: unknown): ConfigCommandResult {
   return failWith(code, CONFIG_MESSAGES.badValue(key, error.message));
 }
 
+/** A write the disk refused: exit 5 with its message (nothing else was written). */
+export function writeFailure(error: unknown): ConfigCommandResult {
+  if (!(error instanceof ConfigWriteError)) throw error;
+  return failWith(EXIT.VALIDATION_FAILED, error.message);
+}
+
 /** The catalog entry a `set` checks the value against; `null` when the key is not checked. */
 function entryForSet(
   key: string,
@@ -170,7 +212,9 @@ function entryForSet(
     const declared = extensions.entries.filter(e => e.extension === name).map(e => e.key.slice(prefix.length));
     return { ok: false, message: CONFIG_MESSAGES.unknownExtensionKey(key, name, declared) };
   }
-  logInfo(CONFIG_LOG_COMPONENT, CONFIG_MESSAGES.extensionNotChecked(name));
+  logInfo(CONFIG_LOG_COMPONENT, extensions.installedNames.includes(name)
+    ? CONFIG_MESSAGES.extensionUndeclared(name)
+    : CONFIG_MESSAGES.extensionNotChecked(name));
   return { ok: true, entry: null };
 }
 
@@ -209,7 +253,11 @@ export async function runConfigSet(
     return editFailure(key, error);
   }
   if (text !== layer.text) {
-    await writeConfigTextAtomic(layer.path, text);
+    try {
+      await writeConfigTextAtomic(layer.path, text);
+    } catch (error) {
+      return writeFailure(error);
+    }
     logInfo(CONFIG_LOG_COMPONENT, CONFIG_MESSAGES.written(key, layer.path));
   }
   console.log(CONFIG_MESSAGES.set(key, renderScalar(value.value), display));
@@ -217,7 +265,7 @@ export async function runConfigSet(
 }
 
 export async function configSetCommand(key: string, value: string, options: ConfigLayerOptions = {}): Promise<void> {
-  exitOnFailure(await runConfigSet(process.cwd(), key, value, options));
+  await runAtBoundary(() => runConfigSet(process.cwd(), key, value, options));
 }
 
 // =====================================================================
@@ -260,12 +308,16 @@ export async function runConfigUnset(
     console.log(CONFIG_MESSAGES.notSet(key, display));
     return { code: EXIT.SUCCESS };
   }
-  await writeConfigTextAtomic(layer.path, result.text);
+  try {
+    await writeConfigTextAtomic(layer.path, result.text);
+  } catch (error) {
+    return writeFailure(error);
+  }
   logInfo(CONFIG_LOG_COMPONENT, CONFIG_MESSAGES.written(key, layer.path));
   console.log(CONFIG_MESSAGES.removed(key, display));
   return { code: EXIT.SUCCESS };
 }
 
 export async function configUnsetCommand(key: string, options: ConfigLayerOptions = {}): Promise<void> {
-  exitOnFailure(await runConfigUnset(process.cwd(), key, options));
+  await runAtBoundary(() => runConfigUnset(process.cwd(), key, options));
 }

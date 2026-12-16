@@ -75,6 +75,9 @@ async function quietly(run) {
   console.error = (...args) => out.push(args.join(' '));
   try {
     return { result: await run(), out };
+  } catch (error) {
+    // A raw exception out of the command is a failure of the scenario, not of the whole file.
+    return { result: `THREW ${error instanceof Error ? error.message : String(error)}`, out };
   } finally {
     console.log = log;
     console.error = error;
@@ -205,6 +208,94 @@ try {
     check('GC-20', 'the table is shown again after the refusal', seen.filter(question => question.name === 'row').length === 3);
   }
 
+  // GC-26: a change made to the file while the table was open is kept; the edit goes on top of it
+  {
+    const project = newProject('gc26');
+    const global = newGlobal('gc26');
+    const file = path.join(project, '.unikit', 'config.yaml');
+    const prompt = scripted([
+      ['target', 'project'],
+      ['row', 'git.base_branch'],
+      ['value', () => {
+        fs.writeFileSync(file, PROJECT_TEXT.replace('branch_prefix: feature/', 'branch_prefix: hotfix/'));
+        return CONFIG_EDIT_CHOICES.enter;
+      }],
+      ['input', 'main'],
+      ['row', CONFIG_EDIT_CHOICES.save],
+    ], []);
+    const { result } = await quietly(() => runConfigEdit(project, {}, deps(prompt, global)));
+    const after = fs.readFileSync(file, 'utf8');
+    check('GC-26', 'exit 0', result === 0);
+    check('GC-26', 'the outside change is kept', after.includes('branch_prefix: hotfix/'));
+    check('GC-26', 'the edit is applied', after.includes('  base_branch: main'));
+  }
+
+  // GC-27: an empty answer to "Enter a value" changes nothing
+  {
+    const project = newProject('gc27');
+    const global = newGlobal('gc27');
+    const prompt = scripted([
+      ['target', 'project'],
+      ['row', 'git.base_branch'],
+      ['value', CONFIG_EDIT_CHOICES.enter],
+      ['input', ''],
+      ['row', CONFIG_EDIT_CHOICES.save],
+    ], []);
+    const { result } = await quietly(() => runConfigEdit(project, {}, deps(prompt, global)));
+    check('GC-27', 'exit 0 and the file is unchanged', result === 0 && fs.readFileSync(path.join(project, '.unikit', 'config.yaml'), 'utf8') === PROJECT_TEXT);
+  }
+
+  // GC-28: the file question defaults to the project file; the header is part of the table question
+  {
+    const project = newProject('gc28');
+    const global = newGlobal('gc28');
+    const seen = [];
+    const prompt = scripted([['target', 'project'], ['row', CONFIG_EDIT_CHOICES.quit]], seen);
+    const { out } = await quietly(() => runConfigEdit(project, {}, deps(prompt, global)));
+    const target = seen.find(question => question.name === 'target');
+    const row = seen.find(question => question.name === 'row');
+    check('GC-28', 'the file question defaults to the project', target?.default === 'project', String(target?.default));
+    check('GC-28', 'the header is in the table question', typeof row?.message === 'string' && row.message.includes('KEY') && row.message.includes('EFFECTIVE'));
+    check('GC-28', 'the header is not printed on its own', !out.some(line => line.includes('EFFECTIVE')));
+  }
+
+  // GC-29: a broken file that is not edited is named in a WARN line
+  {
+    const project = newProject('gc29');
+    const global = newGlobal('gc29', 'language: [\n');
+    const prompt = scripted([['target', 'project'], ['row', CONFIG_EDIT_CHOICES.quit]], []);
+    const warned = [];
+    const warn = console.warn;
+    console.warn = (...args) => warned.push(args.join(' '));
+    try {
+      await quietly(() => runConfigEdit(project, {}, deps(prompt, global)));
+    } finally {
+      console.warn = warn;
+    }
+    check('GC-29', 'one WARN names the broken global file', warned.some(line => line.includes('is not valid YAML')), JSON.stringify(warned));
+  }
+
+  // GC-30: a save that cannot write keeps the changes and returns to the table
+  {
+    const outside = path.join(tmp, 'outside-gc30');
+    fs.mkdirSync(outside, { recursive: true });
+    const globalFile = path.join(tmp, 'global-gc30-is-a-file');
+    fs.writeFileSync(globalFile, 'x');
+    const seen = [];
+    const prompt = scripted([
+      ['row', 'git.branch_prefix'],
+      ['value', CONFIG_EDIT_CHOICES.enter],
+      ['input', 'feat/'],
+      ['row', CONFIG_EDIT_CHOICES.save],
+      ['row', CONFIG_EDIT_CHOICES.quit],
+      ['confirm', true],
+    ], seen);
+    const { result, out } = await quietly(() => runConfigEdit(outside, {}, deps(prompt, globalFile)));
+    check('GC-30', 'exit 0 after the refused save', result === 0);
+    check('GC-30', 'the failure is printed', out.some(line => line.includes('could not write')), JSON.stringify(out.slice(-3)));
+    check('GC-30', 'the table is shown again with the change pending', seen.filter(question => question.name === 'confirm').length === 1);
+  }
+
   // Both flags: exit 3, before any question
   {
     const project = newProject('flags');
@@ -221,4 +312,4 @@ if (failures.length > 0) {
   console.log(`config-edit: ${failures.length} failed, ${passed} passed`);
   process.exit(1);
 }
-console.log(`config-edit: ${passed} checks passed (GC-15, GC-17…GC-20)`);
+console.log(`config-edit: ${passed} checks passed (GC-15, GC-17…GC-20, GC-26…GC-30)`);

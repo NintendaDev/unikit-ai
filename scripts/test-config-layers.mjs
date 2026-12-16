@@ -15,9 +15,8 @@ const load = (rel) => import(pathToFileURL(path.join(ROOT, 'dist', rel)).href);
 
 const { resolveGlobalConfigDir } = await load('core/config-layers/paths.js');
 const { readConfigLayer, resolveValue, reportIgnoredLayers, parseConfigText } = await load('core/config-layers/layers.js');
-const {
-  setValueInText, unsetValueInText, writeConfigTextAtomic, ConfigEditError,
-} = await load('core/config-layers/yaml-edit.js');
+const yamlEdit = await load('core/config-layers/yaml-edit.js');
+const { setValueInText, unsetValueInText, writeConfigTextAtomic, ConfigEditError } = yamlEdit;
 const { loadFrameworkCatalog, parseConfigKey, parseCliValue } = await load('core/config-layers/catalog.js');
 const { processTemplate, buildTemplateVars } = await load('core/template.js');
 const { getAgentConfig } = await load('core/agents.js');
@@ -28,6 +27,10 @@ const failures = [];
 function check(id, label, condition, detail = '') {
   if (condition) { passed++; return; }
   failures.push(`${id}: ${label}${detail ? ` — ${detail}` : ''}`);
+}
+/** The result of an edit, or `ERROR <message>` — a refused edit must not stop the other checks. */
+function attempt(fn) {
+  try { return fn(); } catch (error) { return `ERROR ${error.message}`; }
 }
 function throwsCode(fn, code) {
   try { fn(); return false; } catch (error) { return error instanceof ConfigEditError && error.code === code; }
@@ -197,6 +200,70 @@ try {
   check('GC-u20', 'a wrong enum value lists the values', !badEnum.ok && badEnum.error.includes('remind, create, merge'));
   check('GC-u20', 'an undeclared key takes a string', parseCliValue('D:/models', null).value === 'D:/models');
 
+  // GC-u22: unset never takes the comments that follow the key or a pruned section
+  const commentLines = (text) => text.split('\n').filter(line => line.trim().startsWith('#'));
+  const prPruned = unsetValueInText(unsetValueInText(PROJECT, ['git', 'pull_requests', 'checkpoints']).text, ['git', 'pull_requests', 'max_level']).text;
+  check('GC-u22', 'the banner after a pruned section stays', prPruned.includes('# Subagent Settings'));
+  check('GC-u22', 'every comment line stays', JSON.stringify(commentLines(prPruned)) === JSON.stringify(commentLines(PROJECT)));
+  check('GC-u22', 'three lines go: two keys and the emptied section', lines(prPruned).length === lines(PROJECT).length - 3, String(lines(PROJECT).length - lines(prPruned).length));
+  let checkpoints = PROJECT;
+  let checkpointsError = '';
+  try {
+    for (const key of ['ultra', 'full', 'fast']) checkpoints = unsetValueInText(checkpoints, ['testing', 'plan', 'checkpoints', key]).text;
+  } catch (error) { checkpointsError = error.message; }
+  check('GC-u22', 'all three checkpoints unset without a refusal', checkpointsError === '', checkpointsError);
+  check('GC-u22', 'the next section of testing stays', checkpoints.includes('\n  run:\n') && commentLines(checkpoints).length === commentLines(PROJECT).length);
+  const emptyLeaf = PROJECT.replace('      executor: inherit\n\n    # Codex CLI.', '      executor:\n\n    # Codex CLI.');
+  let emptyLeafResult = '';
+  try { emptyLeafResult = unsetValueInText(emptyLeaf, ['subagents', 'model', 'claude', 'executor']).text; } catch (error) { emptyLeafResult = `ERROR ${error.message}`; }
+  check('GC-u22', 'an empty leaf goes alone; the comment and the next key stay', emptyLeaf !== PROJECT
+    && changedLines(emptyLeaf, emptyLeafResult).length > 0 && lines(emptyLeafResult).length === lines(emptyLeaf).length - 1
+    && YAML.parse(emptyLeafResult).subagents.model.codex.reader === 'inherit', emptyLeafResult.slice(0, 60));
+
+  // GC-u23: a new key of a section whose last value is empty goes right under that value
+  const emptyLast = attempt(() => setValueInText('a:\n  x: 1\n  y:\n\n# banner\nb: 2\n', ['a', 'z'], 3));
+  check('GC-u23', 'inserted before the banner', emptyLast === 'a:\n  x: 1\n  y:\n  z: 3\n\n# banner\nb: 2\n', JSON.stringify(emptyLast));
+
+  // GC-u24: a byte order mark is not a column
+  const bom = attempt(() => setValueInText('\uFEFFa: 1\n', ['b'], 2));
+  check('GC-u24', 'a top-level key after a BOM starts at column 0', bom === '\uFEFFa: 1\nb: 2\n', JSON.stringify(bom));
+
+  // GC-u25: a value of the project at an ancestor hides the global keys below it
+  const shadow = { project: layer('project', 'git: "off"\nnul:\n'), global: layer('global', 'git:\n  a: 1\nnul:\n  b: 1\n') };
+  check('GC-u25', 'a scalar of the project hides the global section', resolveValue(shadow, ['git', 'a']).source === 'unset', JSON.stringify(resolveValue(shadow, ['git', 'a'])));
+  check('GC-u25', 'an explicit null of the project hides it too', resolveValue(shadow, ['nul', 'b']).source === 'unset');
+  check('GC-u25', 'the section itself answers the project', resolveValue(shadow, ['git']).value === 'off');
+
+  // GC-u26: key segments that YAML would read as another type are quoted; __proto__ is refused
+  const typedKeys = attempt(() => setValueInText('', ['ext', 'null', '1e3'], 'v'));
+  const typedData = typedKeys.startsWith('ERROR') ? null : YAML.parse(typedKeys);
+  check('GC-u26', 'null and 1e3 stay string keys', typedData?.ext?.null?.['1e3'] === 'v', JSON.stringify(typedKeys));
+  check('GC-u26', '__proto__ is not a key', !parseConfigKey('a.__proto__.b', []).ok);
+
+  // GC-u27: a block scalar is replaced as a whole value
+  const block = attempt(() => setValueInText('k: |\n  line\nz: 1\n', ['k'], 'v'));
+  check('GC-u27', 'a block scalar is replaced', block === 'k: v\nz: 1\n', JSON.stringify(block));
+
+  // GC-u28: unset of a section is refused like set
+  check('GC-u28', 'unset of a section: section', throwsCode(() => unsetValueInText(PROJECT, ['git', 'pull_requests']), 'section'));
+
+  // GC-u29: an undeclared value keeps the YAML type of its text
+  check('GC-u29', "'true' is true", parseCliValue('true', null).value === true);
+  check('GC-u29', "'30' is 30", parseCliValue('30', { key: 'x', type: 'untyped', origin: 'file' }).value === 30);
+  check('GC-u29', 'a path stays a string', parseCliValue('D:/models', null).value === 'D:/models');
+
+  // GC-u30: the ambiguity of a dotted extension name is the keys that can address it
+  check('GC-u30', 'a key of my is fine next to my.ext', parseConfigKey('extensions.my.k', ['my.ext', 'my']).ok);
+  check('GC-u30', 'a key under my.ext is ambiguous', !parseConfigKey('extensions.my.ext.k', ['my.ext', 'my']).ok);
+  check('GC-u30', 'without my installed, extensions.my.x stays ambiguous', !parseConfigKey('extensions.my.x', ['my.ext']).ok);
+
+  // GC-u31: a write that cannot happen is a ConfigWriteError, not a raw exception
+  const blocker = path.join(tmp, 'a-file');
+  fs.writeFileSync(blocker, 'x');
+  let writeError = null;
+  try { await writeConfigTextAtomic(path.join(blocker, 'config.yaml'), 'a: 1\n'); } catch (error) { writeError = error; }
+  check('GC-u31', 'a write into a file path fails with ConfigWriteError', writeError instanceof (yamlEdit.ConfigWriteError ?? class {}), String(writeError));
+
   // GC-u21: the two folder variables
   const rendered = processTemplate('a {{unikit_project_dir}} b {{unikit_global_dir}}', buildTemplateVars(getAgentConfig('claude')));
   check('GC-u21', 'both folders substitute literally', rendered === 'a .unikit b ~/.unikit', rendered);
@@ -209,4 +276,4 @@ if (failures.length > 0) {
   console.log(`config-layers: ${failures.length} failed, ${passed} passed`);
   process.exit(1);
 }
-console.log(`config-layers: ${passed} checks passed (GC-u1…GC-u21)`);
+console.log(`config-layers: ${passed} checks passed (GC-u1…GC-u31)`);

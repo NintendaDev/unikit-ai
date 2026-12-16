@@ -21,7 +21,7 @@ import {
   genresListCommand, genresShowCommand, genresInstallCommand,
 } from './commands/genres.js';
 import { engineSetCommand } from './commands/engine.js';
-import { configGetCommand, configSetCommand, configUnsetCommand } from './commands/config.js';
+import { configGetCommand, configSetCommand, configUnsetCommand, exitOnArgumentError } from './commands/config.js';
 import { configListCommand } from './commands/config-list.js';
 import { configEditCommand } from './commands/config-edit.js';
 import {
@@ -259,31 +259,33 @@ engine.command('set <id>')
 //
 // The project file `.unikit/config.yaml` over the global file `~/.unikit/config.yaml` (DEC-011…DEC-024).
 // The flags live on the subcommands only (no parent/subcommand flag quirk). Exit codes: 0/1/3/4/5.
+// An extra argument or an unknown option (a value `-5` written before `--`) exits 3, not 1.
 
 const cfg = program.command('config').description(CONFIG_GROUP_DESCRIPTION);
-cfg.command('get <key>')
+const configCommand = (spec: string) => cfg.command(spec).allowExcessArguments(false).exitOverride(exitOnArgumentError);
+configCommand('get <key>')
   .description(CONFIG_GET_DESCRIPTION)
   .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
   .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
   .option('--json', CONFIG_JSON_FLAG_DESCRIPTION)
   .action(configGetCommand);
-cfg.command('list')
+configCommand('list')
   .description(CONFIG_LIST_DESCRIPTION)
   .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
   .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
   .option('--json', CONFIG_JSON_FLAG_DESCRIPTION)
   .action(configListCommand);
-cfg.command('set <key> <value>')
+configCommand('set <key> <value>')
   .description(CONFIG_SET_DESCRIPTION)
   .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
   .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
   .action(configSetCommand);
-cfg.command('unset <key>')
+configCommand('unset <key>')
   .description(CONFIG_UNSET_DESCRIPTION)
   .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
   .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
   .action(configUnsetCommand);
-cfg.command('edit')
+configCommand('edit')
   .description(CONFIG_EDIT_DESCRIPTION)
   .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
   .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)

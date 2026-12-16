@@ -29,6 +29,15 @@ export const CONFIG_DOMAIN_SEPARATOR = '|';
 export const CONFIG_BOOL_DOMAIN = ['true', 'false'] as const;
 /** A number value given on the command line. */
 export const CONFIG_NUMBER_RE = /^-?\d+(\.\d+)?$/;
+/** A byte order mark at the start of a file: not a column of the first line. */
+export const BYTE_ORDER_MARK = '\uFEFF';
+/** Attempts of the rename that ends an atomic write, and the pause between them (Windows may hold the file). */
+export const CONFIG_WRITE_ATTEMPTS = 5;
+export const CONFIG_WRITE_RETRY_DELAY_MS = 100;
+/** Error codes of a rename that another process holding the file can cause, worth another attempt. */
+export const CONFIG_WRITE_RETRY_CODES = ['EPERM', 'EBUSY', 'EACCES'] as const;
+/** A key segment that would reach the prototype of a plain object. */
+export const CONFIG_FORBIDDEN_SEGMENTS = ['__proto__'] as const;
 /** Longest value printed into the log before it is cut with `…`. */
 export const CONFIG_LOG_VALUE_LIMIT = 80;
 /** Mark of an absent value in the text tables of `config list` and `config edit`. */
@@ -64,6 +73,7 @@ export const CONFIG_MESSAGES = {
   oneLine: 'a value must be one line',
   verifyChanged: 'the edit would change other settings — nothing written',
   verifyUnreadable: (error: string) => `the edited text would not parse (${error}) — nothing written`,
+  writeFailed: (file: string, reason: string) => `could not write ${file}: ${reason}`,
   edit: (key: string, kind: string, offset: number) => `edit ${key}: ${kind} at offset ${offset}`,
 
   // catalog.ts
@@ -83,6 +93,7 @@ export const CONFIG_MESSAGES = {
   unknownExtensionKey: (key: string, name: string, declared: readonly string[]) =>
     `unknown key "${key}" — extension "${name}" declares: ${declared.length > 0 ? declared.join(', ') : 'none'}`,
   extensionNotChecked: (name: string) => `extension "${name}" is not installed here — value not checked`,
+  extensionUndeclared: (name: string) => `extension "${name}" declares no settings — value not checked`,
   notAProject: 'not a UniKit project (no .unikit.json here)',
   noProjectFile: '.unikit/config.yaml does not exist — run /unikit in your agent first',
   brokenFile: (file: string, error: string) => `${file} is not valid YAML: ${error} — fix it by hand`,
@@ -102,6 +113,10 @@ export const CONFIG_EDIT_DESCRIPTION = 'Edit settings in a table (one file per r
 export const CONFIG_EDIT_PAGE_SIZE = 20;
 /** Indent of a key inside the section of one extension. */
 export const CONFIG_EDIT_EXTENSION_INDENT = '  ';
+/** The question of the table. */
+export const CONFIG_EDIT_PICK_ROW = 'Choose a setting';
+/** Indent of the header line under the table question: the width of the prompt's row marker. */
+export const CONFIG_EDIT_ROW_PREFIX = '  ';
 /** Mark of the edited column in the header. */
 export const CONFIG_EDIT_EDITED_MARK = ' ✎';
 /** Values of the choices that are not a key or a value. */
@@ -120,7 +135,8 @@ export const CONFIG_EDIT_MESSAGES = {
   fileGlobal: (file: string) => `Global file (${file})`,
   fileProject: 'Project file (.unikit/config.yaml)',
   noProjectFile: 'This project has no .unikit/config.yaml yet (run /unikit) — editing the global file',
-  pickRow: 'Choose a setting',
+  table: (header: string) => `${CONFIG_EDIT_PICK_ROW}\n${CONFIG_EDIT_ROW_PREFIX}${header}`,
+  fileChanged: (file: string) => `${file} changed while the table was open — your changes go on top of the current file`,
   pickValue: (key: string, type: string) => `${key} (${type})`,
   enterValue: (key: string) => `New value of ${key}`,
   save: '✔ Save and exit',

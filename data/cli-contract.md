@@ -132,10 +132,10 @@ Output: Human-readable: one summary line `Engine: <from> → <to>. Bridges: <ids
 | Code | Meaning |
 |------|---------|
 | 0 | Success — including a read that finds the key `unset` and an `unset` with nothing to remove |
-| 1 | No `.unikit.json` in the current folder for `--project`, or no `.unikit/config.yaml` to write into (run /unikit first — the CLI never creates the project file) |
-| 3 | Invalid arguments: a malformed key, a value of the wrong type, both or neither of `--project` / `--global` on a write, a key no catalog declares, a key of the section of an installed extension whose name has a dot, or a section where a value is written |
+| 1 | No `.unikit.json` in the current folder for `--project`, or no `.unikit/config.yaml` to write into (run /unikit first — the CLI never creates the project file); also an unexpected failure such as an unreadable config template of a damaged package (its message, never a stack trace) |
+| 3 | Invalid arguments: a malformed key, a value of the wrong type, both or neither of `--project` / `--global` on a write, a key no catalog declares, a key of the section of an installed extension whose name has a dot, a section where a value is written or removed, an extra argument, or an unknown option (a value that starts with `-` goes after `--`) |
 | 4 | `config edit` without a terminal — use `config set` / `config unset` |
-| 5 | The settings file to write is not valid YAML, is written in flow style where the edit lands, or the edit would change other settings — nothing is written |
+| 5 | The settings file to write is not valid YAML, is written in flow style where the edit lands, the edit would change other settings, or the file could not be written — nothing is written |
 
 ### `unikit-ai config get <key> [--project|--global]`
 
@@ -151,13 +151,13 @@ Output: Text: columns KEY, PROJECT, GLOBAL, EFFECTIVE (`<value> (<source>)`, `�
 
 ### `unikit-ai config set <key> <value> --project|--global`
 
-Write one value into the project file or the global file (exactly one flag). The key must be declared — by the template, or by the `settings` of an installed extension (a key of an extension not installed here is written as a string, unchecked); the value is checked against its type (`true`/`false`, a number, one of an enum). The file changes in one place only: comments, alignment and every other value stay byte for byte. The project file must already exist (/unikit creates it); the global file and its folder are created on the first write.
+Write one value into the project file or the global file (exactly one flag); a value that starts with `-` goes after `--` (`config set --project <key> -- -5`). The key must be declared — by the template, or by the `settings` of an installed extension (a key of an extension not installed here is written as a string, unchecked); the value is checked against its type (`true`/`false`, a number, one of an enum). The file changes in one place only: comments, alignment and every other value stay byte for byte. The project file must already exist (/unikit creates it); the global file and its folder are created on the first write.
 Flags: `--project`, `--global`
 Output: One line `Set <key> = <value> in <file>`.
 
 ### `unikit-ai config unset <key> --project|--global`
 
-Remove one key from the project file or the global file (exactly one flag); a section left empty goes too. The key is not checked against the catalog, so a misspelt key can be removed. A key that is not set is not an error.
+Remove one key from the project file or the global file (exactly one flag); a section left empty goes too, and comments stay. A whole section is not removed (exit 3). The key is not checked against the catalog, so a misspelt key can be removed. A key that is not set is not an error.
 Flags: `--project`, `--global`
 Output: One line `Removed <key> from <file>` or `<key> is not set in <file>`.
 
@@ -165,7 +165,7 @@ Output: One line `Removed <key> from <file>` or `<key> is not set in <file>`.
 
 Edit settings in a table (one file per run); needs a terminal. In a project it asks once which file to edit (`--project` / `--global` skip the question; without `.unikit/config.yaml` it edits the global file); outside a project it edits the global file. The other file is shown read-only, and the value in effect is recomputed before saving. Arrows pick a row, Enter picks or types a value; a value can be removed from the edited file. All changes are written once, on save, by the same one-place edits as `config set`; exit without saving asks before discarding.
 Flags: `--project`, `--global`
-Output: Interactive. `Saved N change(s) to <file>` on save. Exit 4 without a terminal, 1 when `--project` has no project file, 5 when the file to edit is not valid YAML.
+Output: Interactive. `Saved N change(s) to <file>` on save; the file is read again before saving, so a change made to it meanwhile is kept, and a refused or failed save keeps the changes pending. Exit 4 without a terminal, 1 when `--project` has no project file, 5 when the file to edit is not valid YAML.
 
 ## General Commands
 

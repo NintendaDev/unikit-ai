@@ -11,17 +11,19 @@ import { EXIT } from './rules.js';
 import { failWith, projectDirOf, PROJECT_CONFIG_DISPLAY, type ConfigLayerOptions } from './config.js';
 import { isPromptCancellation } from '../wizard/provider-rules.js';
 import { loadCatalog, parseCliValue, type CatalogEntry } from '../../core/config-layers/catalog.js';
-import { getAtPath, readConfigLayers, type ConfigLayer, type ConfigLayers } from '../../core/config-layers/layers.js';
+import {
+  getAtPath, readConfigLayer, readConfigLayers, reportIgnoredLayers, type ConfigLayer, type ConfigLayers,
+} from '../../core/config-layers/layers.js';
 import {
   buildEditRows, computeWidths, formatHeader, formatRowLabel, groupTitle, removalEffect,
   type EditRow, type EditTarget, type PendingChange,
 } from '../../core/config-layers/table.js';
 import {
-  ConfigEditError, setValueInText, unsetValueInText, writeConfigTextAtomic,
+  ConfigEditError, ConfigWriteError, setValueInText, unsetValueInText, writeConfigTextAtomic,
 } from '../../core/config-layers/yaml-edit.js';
 import {
-  CONFIG_EDIT_CHOICES, CONFIG_EDIT_MESSAGES, CONFIG_EDIT_PAGE_SIZE, CONFIG_LOG_COMPONENT, CONFIG_MESSAGES,
-  GLOBAL_CONFIG_HEADER,
+  CONFIG_BOOL_DOMAIN, CONFIG_EDIT_CHOICES, CONFIG_EDIT_MESSAGES, CONFIG_EDIT_PAGE_SIZE, CONFIG_LOG_COMPONENT,
+  CONFIG_MESSAGES, GLOBAL_CONFIG_HEADER,
 } from '../../core/constants-config.js';
 import { logInfo } from '../../utils/log.js';
 
@@ -71,6 +73,7 @@ async function chooseTarget(
     type: 'list',
     name: 'target',
     message: CONFIG_EDIT_MESSAGES.whichFile,
+    default: 'project',
     choices: [
       { name: CONFIG_EDIT_MESSAGES.fileGlobal(layers.global.path), value: 'global' },
       { name: CONFIG_EDIT_MESSAGES.fileProject, value: 'project' },
@@ -98,7 +101,7 @@ async function editRow(session: Session, row: EditRow): Promise<void> {
   if (row.entry.type === 'enum') {
     for (const value of row.entry.values ?? []) choices.push({ name: value, value });
   } else if (row.entry.type === 'bool') {
-    choices.push({ name: 'true', value: 'true' }, { name: 'false', value: 'false' });
+    for (const value of CONFIG_BOOL_DOMAIN) choices.push({ name: value, value });
   } else {
     choices.push({ name: CONFIG_EDIT_MESSAGES.enter, value: CONFIG_EDIT_CHOICES.enter });
   }
@@ -128,14 +131,30 @@ async function editRow(session: Session, row: EditRow): Promise<void> {
         return parsed.ok ? true : parsed.error;
       },
     }])).input);
+    // Nothing typed (no value to keep as the default): no change.
+    if (raw.length === 0) return;
   }
   const parsed = parseCliValue(raw, row.entry);
   if (parsed.ok) recordChange(session, row, { kind: 'set', value: parsed.value });
 }
 
-/** Apply every pending change in the order of the rows and write once; false when an edit is refused. */
+/**
+ * Apply every pending change in the order of the rows and write once; false when the save is refused
+ * (the changes stay pending). The file is read again first: a change somebody made to it while the
+ * table was open is kept, and the edits go on top of it.
+ */
 async function save(session: Session, rows: readonly EditRow[]): Promise<boolean> {
-  let text = session.layer.text ?? GLOBAL_CONFIG_HEADER;
+  const current = await readConfigLayer(session.layer.name, session.layer.path);
+  if (current.exists && current.error !== null) {
+    console.error(chalk.red(CONFIG_MESSAGES.brokenFile(current.path, current.error)));
+    return false;
+  }
+  if (session.target === 'project' && !current.exists) {
+    console.error(chalk.red(CONFIG_MESSAGES.noProjectFile));
+    return false;
+  }
+  if (current.text !== session.layer.text) console.log(chalk.yellow(CONFIG_EDIT_MESSAGES.fileChanged(session.display)));
+  let text = current.text ?? GLOBAL_CONFIG_HEADER;
   for (const row of rows) {
     const change = session.pending.get(row.key);
     if (!change) continue;
@@ -149,7 +168,13 @@ async function save(session: Session, rows: readonly EditRow[]): Promise<boolean
       return false;
     }
   }
-  await writeConfigTextAtomic(session.layer.path, text);
+  try {
+    await writeConfigTextAtomic(session.layer.path, text);
+  } catch (error) {
+    if (!(error instanceof ConfigWriteError)) throw error;
+    console.error(chalk.red(error.message));
+    return false;
+  }
   console.log(chalk.green(CONFIG_EDIT_MESSAGES.saved(session.pending.size, session.display)));
   return true;
 }
@@ -160,7 +185,7 @@ async function runTable(session: Session): Promise<number> {
     const rows = buildEditRows(session.catalog, session.layers, session.target, session.inProject, session.pending);
     logInfo(CONFIG_LOG_COMPONENT, CONFIG_EDIT_MESSAGES.state(session.target, rows.length, session.pending.size));
     const widths = computeWidths(rows, session.target);
-    console.log(chalk.bold(formatHeader(session.target, session.inProject, widths)));
+    const header = formatHeader(session.target, session.inProject, widths);
 
     const choices: unknown[] = [];
     rows.forEach((row, i) => {
@@ -175,7 +200,7 @@ async function runTable(session: Session): Promise<number> {
     );
 
     const picked = String((await session.prompt([{
-      type: 'list', name: 'row', message: CONFIG_EDIT_MESSAGES.pickRow, choices,
+      type: 'list', name: 'row', message: CONFIG_EDIT_MESSAGES.table(header), choices,
       pageSize: CONFIG_EDIT_PAGE_SIZE, default: lastKey,
     }])).row);
 
@@ -213,6 +238,7 @@ export async function runConfigEdit(cwd: string, options: ConfigEditOptions = {}
   try {
     const projectDir = await projectDirOf(cwd);
     const layers = await readConfigLayers(projectDir, env);
+    reportIgnoredLayers(layers);
     const chosen = await chooseTarget(options, projectDir, layers, prompt);
     if (!chosen.ok) return chosen.code;
 

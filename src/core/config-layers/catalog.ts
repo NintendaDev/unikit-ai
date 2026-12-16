@@ -13,6 +13,7 @@ import { REFERENCES_DIR_NAME } from '../constants.js';
 import {
   CONFIG_BOOL_DOMAIN,
   CONFIG_DOMAIN_SEPARATOR,
+  CONFIG_FORBIDDEN_SEGMENTS,
   CONFIG_KEY_SEPARATOR,
   CONFIG_LOG_COMPONENT,
   CONFIG_MESSAGES,
@@ -141,13 +142,18 @@ export function parseConfigKey(
   installedNames: readonly string[],
 ): { ok: true; segments: string[] } | { ok: false; error: string } {
   const segments = key.split(CONFIG_KEY_SEPARATOR);
-  if (key.length === 0 || segments.some(segment => segment.length === 0)) {
+  if (key.length === 0 || segments.some(segment => segment.length === 0
+    || (CONFIG_FORBIDDEN_SEGMENTS as readonly string[]).includes(segment))) {
     return { ok: false, error: CONFIG_MESSAGES.invalidKey(key) };
   }
   // DEC-024: the section of an installed extension whose name has a dot cannot be addressed by a path.
+  // Ambiguous: a key under `extensions.<dotted name>.`, or one whose second segment is the first part
+  // of a dotted name while no extension of that short name is installed (it may mean the dotted one).
   if (segments[0] === EXTENSIONS_SECTION && segments.length > 1) {
-    const dotted = installedNames.find(name => name.includes(CONFIG_KEY_SEPARATOR)
-      && name.split(CONFIG_KEY_SEPARATOR)[0] === segments[1]);
+    const rest = segments.slice(1).join(CONFIG_KEY_SEPARATOR);
+    const dotted = installedNames.find(name => name.includes(CONFIG_KEY_SEPARATOR) && (
+      rest === name || rest.startsWith(name + CONFIG_KEY_SEPARATOR)
+      || (name.split(CONFIG_KEY_SEPARATOR)[0] === segments[1] && !installedNames.includes(segments[1]))));
     if (dotted !== undefined) return { ok: false, error: CONFIG_MESSAGES.ambiguousKey(key, dotted) };
   }
   return { ok: true, segments };
@@ -168,9 +174,20 @@ export function parseCliValue(
       const values = entry?.values ?? [];
       return values.includes(raw) ? { ok: true, value: raw } : { ok: false, error: CONFIG_MESSAGES.expectedOneOf(values) };
     }
-    default:
+    case 'string':
+    case 'path':
       return /[\r\n]/.test(raw) ? { ok: false, error: CONFIG_MESSAGES.oneLine } : { ok: true, value: raw };
+    default:
+      return parseUndeclared(raw);
   }
+}
+
+/** A key no catalog declares keeps the type its text has in YAML: `true` / `false`, a number, or a string. */
+function parseUndeclared(raw: string): { ok: true; value: ConfigScalar } | { ok: false; error: string } {
+  if (/[\r\n]/.test(raw)) return { ok: false, error: CONFIG_MESSAGES.oneLine };
+  if ((CONFIG_BOOL_DOMAIN as readonly string[]).includes(raw)) return { ok: true, value: raw === CONFIG_BOOL_DOMAIN[0] };
+  if (CONFIG_NUMBER_RE.test(raw)) return { ok: true, value: Number(raw) };
+  return { ok: true, value: raw };
 }
 
 export function findCatalogEntry(catalog: readonly CatalogEntry[], key: string): CatalogEntry | null {

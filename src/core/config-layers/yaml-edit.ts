@@ -10,10 +10,14 @@ import path from 'path';
 import YAML, { isCollection, isMap, isScalar, type Document, type Pair, type YAMLMap } from 'yaml';
 import { logInfo } from '../../utils/log.js';
 import {
+  BYTE_ORDER_MARK,
   CONFIG_KEY_SEPARATOR,
   CONFIG_LOG_COMPONENT,
   CONFIG_MESSAGES,
   CONFIG_PLAIN_KEY_SEGMENT,
+  CONFIG_WRITE_ATTEMPTS,
+  CONFIG_WRITE_RETRY_CODES,
+  CONFIG_WRITE_RETRY_DELAY_MS,
 } from '../constants-config.js';
 import { isPlainObject } from './layers.js';
 
@@ -24,6 +28,14 @@ export class ConfigEditError extends Error {
   constructor(readonly code: ConfigEditErrorCode, message: string) {
     super(message);
     this.name = 'ConfigEditError';
+  }
+}
+
+/** The file could not be written (a folder in the way, no permission, held by another process). */
+export class ConfigWriteError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConfigWriteError';
   }
 }
 
@@ -46,14 +58,25 @@ export function renderScalar(value: ConfigScalar): string {
   return rendered;
 }
 
+/** True when YAML reads the plain text back as the same string (`null`, `true`, `1e3`, `0x10` it does not). */
+function readsAsItself(segment: string): boolean {
+  try {
+    return YAML.parse(segment) === segment;
+  } catch {
+    return false;
+  }
+}
+
 export function renderKey(segment: string): string {
-  return CONFIG_PLAIN_KEY_SEGMENT.test(segment) ? segment : JSON.stringify(segment);
+  return CONFIG_PLAIN_KEY_SEGMENT.test(segment) && readsAsItself(segment) ? segment : JSON.stringify(segment);
 }
 
 // --- Text positions ---
 
+/** Start of the line holding `offset`; a byte order mark before the first line is not part of it. */
 function lineStart(text: string, offset: number): number {
-  return text.lastIndexOf('\n', offset - 1) + 1;
+  const start = text.lastIndexOf('\n', offset - 1) + 1;
+  return start === 0 && text.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length : start;
 }
 
 /** Offset right after the line break that ends the line holding `offset` (the text end if none). */
@@ -99,6 +122,21 @@ function isEmptyValue(pair: Pair): boolean {
   if (pair.value === null || pair.value === undefined) return true;
   const range = valueRange(pair);
   return isScalar(pair.value) && pair.value.value === null && (range === undefined || range[0] === range[1]);
+}
+
+/**
+ * Offset right after the last line that belongs to a pair: the key line of an empty value, the last
+ * line of a scalar (its inline comment included), the end of the last pair of a nested section. Never
+ * the node end of the library, which runs over the comments and blank lines that follow a value.
+ */
+function pairEnd(text: string, pair: Pair): number {
+  const key = keyRange(pair);
+  if (isEmptyValue(pair)) return afterLine(text, key[0]);
+  if (isMap(pair.value) && !pair.value.flow && pair.value.items.length > 0) {
+    return pairEnd(text, pair.value.items[pair.value.items.length - 1]);
+  }
+  const range = valueRange(pair);
+  return afterLine(text, Math.max((range?.[1] ?? key[1]) - 1, key[0]));
 }
 
 function prefixOf(segments: readonly string[], depth: number): string {
@@ -216,7 +254,9 @@ export function setValueInText(text: string, segments: readonly string[], value:
     if (!isEmptyValue(pair) && range !== undefined) {
       const current = text.slice(range[0], range[1]);
       if (current === rendered || (isScalar(pair.value) && pair.value.value === value)) return text;
-      result = splice(text, range[0], range[1], rendered);
+      // A block scalar (`key: |`) ends with its line break: the break stays, the next key keeps its line.
+      const trailingBreaks = /(?:\r?\n)+$/.exec(current)?.[0] ?? '';
+      result = splice(text, range[0], range[1], rendered + trailingBreaks);
       logEdit(segments, 'replace', range[0]);
     } else {
       // `key:` or `key:   # comment` — the value goes right after the colon, the rest of the line stays.
@@ -234,8 +274,7 @@ export function setValueInText(text: string, segments: readonly string[], value:
     const { map, index } = location;
     const isRoot = map === null || map === doc.contents;
     const indent = map === null || map.items.length === 0 ? 0 : columnOf(text, keyRange(map.items[0])[0]);
-    const end = map?.range?.[1] ?? text.length;
-    const offset = isRoot ? text.length : afterLine(text, Math.max(end - 1, 0));
+    const offset = isRoot || map === null ? text.length : pairEnd(text, map.items[map.items.length - 1]);
     result = insertAt(text, offset, insertionBlock(segments.slice(index), indent, rendered, eol), eol);
     logEdit(segments, 'insert', offset);
   }
@@ -256,10 +295,8 @@ function findPair(doc: Document.Parsed, segments: readonly string[]): Pair | nul
 }
 
 function removePairLines(text: string, pair: Pair): { text: string; offset: number } {
-  const key = keyRange(pair);
-  const start = lineStart(text, key[0]);
-  const last = Math.max(valueRange(pair)?.[2] ?? key[2], key[2]) - 1;
-  return { text: splice(text, start, afterLine(text, Math.max(last, key[0])), ''), offset: start };
+  const start = lineStart(text, keyRange(pair)[0]);
+  return { text: splice(text, start, pairEnd(text, pair), ''), offset: start };
 }
 
 function isEmptySection(pair: Pair): boolean {
@@ -270,6 +307,10 @@ export function unsetValueInText(text: string, segments: readonly string[]): { t
   const doc = parseForEdit(text);
   const pair = findPair(doc, segments);
   if (pair === null) return { text, removed: false };
+  // A whole section is not removed by one command, as `set` never writes one.
+  if (isMap(pair.value)) {
+    throw editError('section', CONFIG_MESSAGES.isSection(segments.join(CONFIG_KEY_SEPARATOR)));
+  }
 
   const removal = removePairLines(text, pair);
   let result = removal.text;
@@ -288,15 +329,47 @@ export function unsetValueInText(text: string, segments: readonly string[]): { t
   return { text: result, removed: true };
 }
 
-/** Write through a temporary file and a rename, so a reader never sees half a file. */
+function errorReason(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function isRetryable(error: unknown): boolean {
+  const code = (error as { code?: string }).code;
+  return code !== undefined && (CONFIG_WRITE_RETRY_CODES as readonly string[]).includes(code);
+}
+
+/** The rename that ends the write, tried again while another process holds the file (Windows). */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      if (attempt >= CONFIG_WRITE_ATTEMPTS || !isRetryable(error)) throw error;
+      await new Promise(resolve => setTimeout(resolve, CONFIG_WRITE_RETRY_DELAY_MS));
+    }
+  }
+}
+
+/**
+ * Write through a temporary file and a rename, so a reader never sees half a file. A symbolic link
+ * (a dotfile manager's `~/.unikit/config.yaml`) is written through: its target changes, the link
+ * stays. Any failure is a ConfigWriteError and leaves no temporary file.
+ */
 export async function writeConfigTextAtomic(filePath: string, text: string): Promise<void> {
-  await fs.ensureDir(path.dirname(filePath));
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  let target = filePath;
   try {
+    target = await fs.realpath(filePath);
+  } catch {
+    // no file yet: written where it was asked for
+  }
+  const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    await fs.ensureDir(path.dirname(target));
     await fs.writeFile(tmp, text, 'utf8');
-    await fs.rename(tmp, filePath);
+    await renameWithRetry(tmp, target);
   } catch (error) {
-    await fs.remove(tmp);
-    throw error;
+    await fs.remove(tmp).catch(() => undefined);
+    throw new ConfigWriteError(CONFIG_MESSAGES.writeFailed(filePath, errorReason(error)));
   }
 }

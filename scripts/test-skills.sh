@@ -13431,7 +13431,7 @@ fi
 # ─────────────────────────────────────────────
 # Part 7f14: config-layers unit tests (scripts/test-config-layers.mjs)
 # Paths, the merge rule, the edit at the range of one node on the real template, the key catalog,
-# the parse of keys and values, the two folder variables (GC-u1…GC-u21).
+# the parse of keys and values, the two folder variables, the review fixes (GC-u1…GC-u31).
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 7f14: config-layers unit tests${NC}"
 
@@ -13441,17 +13441,17 @@ CONFIG_LAYERS_EXIT=$?
 set -e
 
 if [[ $CONFIG_LAYERS_EXIT -eq 0 ]]; then
-    pass "Config-layers unit tests (GC-u1…GC-u21)"
+    pass "Config-layers unit tests (GC-u1…GC-u31)"
     echo "$CONFIG_LAYERS_OUTPUT" | tail -1 | sed 's/^/    /'
 else
-    fail "Config-layers unit tests (GC-u1…GC-u21)"
+    fail "Config-layers unit tests (GC-u1…GC-u31)"
     echo "$CONFIG_LAYERS_OUTPUT" | sed 's/^/      /'
 fi
 
 # ─────────────────────────────────────────────
 # Part 7f15: config-edit unit tests (scripts/test-config-edit.mjs)
 # The table of `config edit` through a scripted prompt: one file per run, the value in effect before
-# saving, quit with a question, a refused edit writes nothing (GC-15, GC-17…GC-20).
+# saving, quit with a question, a refused edit writes nothing, a save on top of a changed file (GC-15, GC-17…GC-20, GC-26…GC-30).
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 7f15: config-edit unit tests${NC}"
 
@@ -13461,10 +13461,10 @@ CONFIG_EDIT_EXIT=$?
 set -e
 
 if [[ $CONFIG_EDIT_EXIT -eq 0 ]]; then
-    pass "Config-edit unit tests (GC-15, GC-17…GC-20)"
+    pass "Config-edit unit tests (GC-15, GC-17…GC-20, GC-26…GC-30)"
     echo "$CONFIG_EDIT_OUTPUT" | tail -1 | sed 's/^/    /'
 else
-    fail "Config-edit unit tests (GC-15, GC-17…GC-20)"
+    fail "Config-edit unit tests (GC-15, GC-17…GC-20, GC-26…GC-30)"
     echo "$CONFIG_EDIT_OUTPUT" | sed 's/^/      /'
 fi
 
@@ -15063,7 +15063,7 @@ else
 fi
 
 # ─────────────────────────────────────────────
-# Part 10e: config smoke tests (scripts/test-config-cli.sh, GC-1…GC-14, GC-16)
+# Part 10e: config smoke tests (scripts/test-config-cli.sh, GC-1…GC-14, GC-16, GC-21…GC-25, GC-31)
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 10e: config smoke tests${NC}"
 

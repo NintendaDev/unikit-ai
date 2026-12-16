@@ -6,7 +6,10 @@
 
 import chalk from 'chalk';
 import { EXIT } from './rules.js';
-import { failWith, projectDirOf, readLayerOf, type ConfigCommandResult, type ConfigReadOptions } from './config.js';
+import {
+  failWith, projectDirOf, readLayerOf, runAtBoundary, type ConfigCommandResult, type ConfigReadOptions,
+} from './config.js';
+import { setInfoToStderr } from '../../utils/log.js';
 import { loadCatalog } from '../../core/config-layers/catalog.js';
 import {
   getAtPath, readConfigLayers, reportIgnoredLayers, resolveValue,
@@ -100,21 +103,29 @@ export async function runConfigList(
   const layerChoice = readLayerOf(options);
   if (!layerChoice.ok) return failWith(EXIT.INVALID_ARGS, CONFIG_MESSAGES.bothFlags);
 
+  if (options.json) setInfoToStderr(true);
+  try {
+    return await listKeys(cwd, options, env, layerChoice.only);
+  } finally {
+    setInfoToStderr(false);
+  }
+}
+
+async function listKeys(cwd: string, options: ConfigReadOptions, env: NodeJS.ProcessEnv, only?: ConfigLayerName): Promise<ConfigCommandResult> {
   const projectDir = await projectDirOf(cwd);
   const { entries } = await loadCatalog(projectDir);
   const layers = await readConfigLayers(projectDir, env);
   reportIgnoredLayers(layers);
 
-  const lines = buildLines(collectConfigRows(entries, layers), layers, projectDir !== null, layerChoice.only);
+  const lines = buildLines(collectConfigRows(entries, layers), layers, projectDir !== null, only);
   if (options.json) {
     console.log(JSON.stringify(lines.map(toJson), null, 2));
   } else {
-    printTable(lines, projectDir !== null, layerChoice.only);
+    printTable(lines, projectDir !== null, only);
   }
   return { code: EXIT.SUCCESS };
 }
 
 export async function configListCommand(options: ConfigReadOptions = {}): Promise<void> {
-  const result = await runConfigList(process.cwd(), options);
-  if (result.code !== EXIT.SUCCESS) process.exit(result.code);
+  await runAtBoundary(() => runConfigList(process.cwd(), options));
 }

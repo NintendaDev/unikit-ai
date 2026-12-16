@@ -98,13 +98,24 @@ export function resolveValue(
     const hit = only === 'project' ? fromProject : fromGlobal;
     return hit.found ? { value: hit.value, source: only } : { value: null, source: 'unset' };
   }
-  if (!fromProject.found && !fromGlobal.found) return { value: null, source: 'unset' };
+  // The merge rule applies at every level: a scalar or an explicit null the project sets on an
+  // ancestor hides the global keys below it, exactly as it hides the global section itself.
+  const effective = getAtPath(mergedData(layers), segments);
+  if (!effective.found) return { value: null, source: 'unset' };
   if (!fromProject.found) return { value: fromGlobal.value, source: 'global' };
-  if (!fromGlobal.found) return { value: fromProject.value, source: 'project' };
-  if (isPlainObject(fromProject.value) && isPlainObject(fromGlobal.value)) {
-    return { value: deepMerge(fromGlobal.value, fromProject.value), source: 'merged' };
+  if (fromGlobal.found && isPlainObject(fromProject.value) && isPlainObject(fromGlobal.value)) {
+    return { value: effective.value, source: 'merged' };
   }
   return { value: fromProject.value, source: 'project' };
+}
+
+/** The two files merged by the rule above; null when neither file has data. */
+function mergedData(layers: ConfigLayers): Record<string, unknown> | null {
+  const project = layers.project?.data ?? null;
+  const global = layers.global.data;
+  if (project === null) return global;
+  if (global === null) return project;
+  return deepMerge(global, project) as Record<string, unknown>;
 }
 
 /** One WARN line (stderr) per existing layer that does not parse: it is ignored for reading. */
