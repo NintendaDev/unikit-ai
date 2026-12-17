@@ -21,6 +21,7 @@
 import {
   BALANCE_HANDBACK_FILE,
   CLI_CONTRACT_FILE,
+  CONFIG_READ_FILE,
   DEV_PRINCIPLES_FILE,
   GAMEDESIGN_GENRES_DIR_NAME,
   GATE_RESULT_CONTRACT_FILE,
@@ -111,6 +112,7 @@ export const SYSTEM_FILE_VARS = [
   { name: 'subagent_arguments_contract', segments: [...SYSTEM_ROOT, SUBAGENT_ARGUMENTS_FILE], kind: 'file', delivery: 'cli' },
   { name: 'subagent_roles_contract', segments: [...SYSTEM_ROOT, SUBAGENT_ROLES_FILE], kind: 'file', delivery: 'cli' },
   { name: 'user_questions_contract', segments: [...SYSTEM_ROOT, USER_QUESTIONS_FILE], kind: 'file', delivery: 'cli' },
+  { name: 'config_read_contract', segments: [...SYSTEM_ROOT, CONFIG_READ_FILE], kind: 'file', delivery: 'cli' },
   { name: 'test_run_width_contract', segments: [...SYSTEM_ROOT, TEST_RUN_WIDTH_FILE], kind: 'file', delivery: 'cli' },
   { name: 'gd_principles', segments: [...GAMEDESIGN_ROOT, GD_PRINCIPLES_FILE], kind: 'file', delivery: 'cli' },
   { name: 'gd_authoring', segments: [...GAMEDESIGN_ROOT, GD_AUTHORING_FILE], kind: 'file', delivery: 'cli' },
@@ -165,6 +167,8 @@ export const FIXED_TEMPLATE_VAR_NAMES = [
   'agent_call_reader',
   'agent_call_worker_quoted',
   'agent_call_worker',
+  'unikit_project_dir',
+  'unikit_global_dir',
 ] as const;
 
 /**

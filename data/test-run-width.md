@@ -8,7 +8,7 @@ How wide a run goes once its coverage is known. `/unikit-implement` Step 3.2 fol
 
 ### Settings
 
-Read `.unikit/config.yaml` once, the first time a width is derived in this session:
+Read the `testing.run` section once, as `.unikit/system/config-read.md` says, the first time a width is derived in this session:
 
 - `testing.run.use_affected_modules` — `true` → affected runs (below). `false`, the key absent, or no config file → **every test in the project**. Any other value → `false`, and `WARN [testing] testing.run.use_affected_modules=<value> is not true or false — every test is run`.
 - `testing.run.full_run_threshold_percent` — read only when the first key is `true`. An integer from 1 to 100 → the safety-valve threshold. Key or file absent → `30`. Any other value → `30`, and `WARN [testing] testing.run.full_run_threshold_percent=<value> is not an integer from 1 to 100 — 30 is used`.

@@ -25,6 +25,8 @@ allowed-tools:
   - Agent
   - Skill
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: false
 user-invocable: true
 metadata:
@@ -36,6 +38,8 @@ metadata:
 # Fix — {{engine_name}} Bug Fix Workflow
 
 Fix a specific bug or problem in the codebase. Supports two modes: immediate fix or plan-first approach.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -54,7 +58,7 @@ Do not announce, confirm, or mention the language setting.
 ## Subagent launches
 
 **Subagent arguments.** Before the first subagent you launch, read `.unikit/system/subagent-arguments.md`
-and `.unikit/config.yaml` once and settle the model and effort of every launch as that file says.
+once and settle the model and effort of every launch as that file says.
 Keys: `subagents.model.{{agent_id}}.<role>`, `subagents.effort.{{agent_id}}.<role>`;
 built-in model of a reader and a validator: `"{{agent_model_default}}"`, of an executor: none.
 If the file cannot be read, print
@@ -469,7 +473,7 @@ Check that the project compiles after the fix, through the first available engin
 
 **Inside a review loop** (`dev-principles.md` item 5a — tests are due, and this fix answers a defect in a result handed over in this session, which the user is reviewing) skip this step: print `INFO [testing] review loop: tests deferred until you accept` — once per loop, not again when an earlier edit of this loop already printed it — and go to Step 4.3. Outside a loop, a test run is the user's choice (`dev-principles.md` item 5): work out the scope as follows, ask, and run only on the answer to that question — an option of a question about something else that named a run is not it.
 
-Run the tests through the first available engine bridge that offers a test run with a readable result (**D3**) at the width the shared run settings give — `.unikit/system/test-run-width.md`. Read it once per session, the first time this step runs: it resolves `testing.run.use_affected_modules` and `testing.run.full_run_threshold_percent` from `.unikit/config.yaml`, says how the affected test suites are found, requires one run, and says what counts as green. A fix has no coverage, so its run follows the file's `phase` row; its changed files are `git status --porcelain` plus the files this fix touched.
+Run the tests through the first available engine bridge that offers a test run with a readable result (**D3**) at the width the shared run settings give — `.unikit/system/test-run-width.md`. Read it once per session, the first time this step runs: it resolves `testing.run.use_affected_modules` and `testing.run.full_run_threshold_percent` (**Config reads.**), says how the affected test suites are found, requires one run, and says what counts as green. A fix has no coverage, so its run follows the file's `phase` row; its changed files are `git status --porcelain` plus the files this fix touched.
 - `use_affected_modules: false` (the default) → every test in the project, in one run
 - `true` → the affected test suites in one run — or every test, when that file widens the run
 - The file is missing → run every test in the project in one run, and print `WARN [testing] test-run reference missing — every test is run; run unikit-ai update`
@@ -721,7 +725,7 @@ Suggest the user to free up context space if needed: `/clear` (full reset) or `/
 8. **Root cause, not symptoms** — fix the actual problem. Don't refactor unrelated code, don't add features
 9. **Minimal scope** — one fix at a time, no scope creep
 10. **Clean up FIX_PLAN.md** — deleted in Step 7.5 after all verification completes
-11. **Respond in the configured language** — use `language.ui` from `.unikit/config.yaml` (default: English)
+11. **Respond in the configured language** — use `language.ui` (**Config reads.**; default: English)
 12. **Ownership boundary** — `/unikit-fix` owns `.unikit/code/FIX_PLAN.md` and `.unikit/code/patches/*.md`; all other `.unikit/` artifacts are read-only
 13. **Never modify third-party code** — `Assets/Third-Party Assets/` and `Assets/Plugins/` are off-limits
 14. **A test run is asked for** — outside a review loop no run starts without the task's words or the answer to the question of Step 4.2

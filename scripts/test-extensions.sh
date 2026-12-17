@@ -2614,5 +2614,282 @@ fi
 
 echo "  ✓ engine bridge code: a cli bridge has no MCP code; beside an MCP bridge the name still carries the MCP bridge's code"
 
+# ─────────────────────────────────────────────────────
+# Test 43: engine blocks in an extension injection and subagent
+# ─────────────────────────────────────────────────────
+# The <!-- unikit:engines … --> blocks work in the text of a point injection and in an extension
+# subagent file: on a unity project the unity line stays, the "not unity" line drops, no marker leaks.
+
+make_engine_project() {   # <dir> [engine] — claude, unikit + unikit-plan, fake registry, updated
+  local dir="$1" engine="${2:-unity}"
+  mkdir -p "$dir"
+  cat > "$dir/.unikit.json" << EOF
+{
+  "version": "1.0.0", "language": "en", "engine": "$engine", "engineBridges": {"selected": {}},
+  "mcp": { "servers": {} },
+  "agents": [ { "id": "claude", "skillsDir": ".claude/skills", "subagentsDir": ".claude/agents",
+                "installedSkills": ["unikit", "unikit-plan"], "installedSubagents": [] } ],
+  "rules": { "installed": { "version": "1.0.0", "core": [], "stack": [] }, "declined": [] }
+}
+EOF
+  inject_fake_registry "$dir"
+  (cd "$dir" && node "$ROOT_DIR/dist/cli/index.js" update > /dev/null 2>&1)
+}
+
+EXT43="$TMPDIR/unikit-ext-engblk"
+mkdir -p "$EXT43/injections" "$EXT43/subagents"
+cat > "$EXT43/injections/engine-lines.md" << 'EOF'
+<!-- unikit:engines unity -->
+Engine line for Unity projects.
+<!-- unikit:engines-end -->
+<!-- unikit:engines !unity -->
+Engine line for every engine but Unity.
+<!-- unikit:engines-end -->
+EOF
+cat > "$EXT43/subagents/engblk-helper.md" << 'EOF'
+---
+name: engblk-helper
+description: Engine block helper
+tools:
+  - Read
+model: inherit
+---
+
+Helper body.
+<!-- unikit:engines unity -->
+Helper line for Unity projects.
+<!-- unikit:engines-end -->
+<!-- unikit:engines !unity -->
+Helper line for every engine but Unity.
+<!-- unikit:engines-end -->
+EOF
+cat > "$EXT43/extension.json" << 'EOF'
+{ "name": "unikit-ext-engblk", "version": "1.0.0",
+  "subagents": ["subagents/engblk-helper.md"],
+  "injections": [ { "id": "engine-lines", "target": "unikit-plan", "targetType": "skill", "point": "bootstrap",
+                    "file": "./injections/engine-lines.md" } ] }
+EOF
+P43="$TMPDIR/engine-blocks"
+make_engine_project "$P43" unity
+ext_add "$P43" "$EXT43" "$TMPDIR/p43.log"
+PLAN43="$P43/.claude/skills/unikit-plan/SKILL.md"
+assert_contains "$PLAN43" "Engine line for Unity projects\." "43: the unity line of the injection stays on a unity project"
+assert_not_contains "$PLAN43" "Engine line for every engine but Unity" "43: the !unity line of the injection drops on a unity project"
+assert_not_contains "$PLAN43" "unikit:engines" "43: no engine marker leaks into the installed skill"
+HELPER43="$P43/.claude/agents/engblk-helper.md"
+assert_exists "$HELPER43" "43: the extension subagent is installed"
+assert_contains "$HELPER43" "Helper line for Unity projects\." "43: the unity line of the subagent stays"
+assert_not_contains "$HELPER43" "Helper line for every engine but Unity" "43: the !unity line of the subagent drops"
+assert_not_contains "$HELPER43" "unikit:engines" "43: no engine marker leaks into the installed subagent"
+
+echo "  ✓ engine blocks: an injection and an extension subagent keep only the blocks of the project's engine"
+
+# ─────────────────────────────────────────────────────
+# Tests 44-49: engine files of replacements and extension skills (ADR-0001, DEC-005, DEC-006, DEC-009)
+# ─────────────────────────────────────────────────────
+
+make_plan_replacement() {   # <dir> <ext name> — replaces unikit-plan with skills/my-plan (SKILL.md + notes)
+  local dir="$1" name="$2"
+  mkdir -p "$dir/skills/my-plan/references"
+  cat > "$dir/extension.json" << EOF
+{ "name": "$name", "version": "1.0.0", "replaces": { "skills/my-plan": "unikit-plan" } }
+EOF
+  cat > "$dir/skills/my-plan/SKILL.md" << 'EOF'
+---
+name: my-plan
+description: Replacement of unikit-plan for engine-file tests
+---
+
+# My plan (replacement)
+EOF
+  printf 'Replacement notes.\n' > "$dir/skills/my-plan/references/notes.md"
+}
+
+# Test 44 — a replacement gets the engine files of the base skill for the paths it did not bring
+EXT44="$TMPDIR/unikit-ext-plan-repl"
+make_plan_replacement "$EXT44" unikit-ext-plan-repl
+P44="$TMPDIR/plan-repl"
+make_engine_project "$P44" unity
+ext_add "$P44" "$EXT44" "$TMPDIR/p44.log"
+REPL44="$P44/.claude/skills/unikit-plan"
+assert_contains "$REPL44/SKILL.md" "My plan \(replacement\)" "44: the replacement is installed under the base name"
+assert_exists "$REPL44/references/ENGINE_RULES.md" "44: the replacement gets ENGINE_RULES.md from the base skill"
+assert_contains "$REPL44/references/ENGINE_RULES.md" "Engine Rules: Unity" "44: the base engine file is the unity one"
+assert_exists "$REPL44/references/notes.md" "44: the replacement keeps its own reference"
+echo "  ✓ replacement: gets the engine files of the base skill for the paths it did not bring"
+
+# Test 45 — update reinstalls the replacement (local edits are overwritten, DEC-006)
+printf '\nLOCAL EDIT 45\n' >> "$REPL44/SKILL.md"
+(cd "$P44" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/p45.log" 2>&1)
+assert_not_contains "$REPL44/SKILL.md" "LOCAL EDIT 45" "45: update reinstalls the replacement"
+assert_contains "$REPL44/SKILL.md" "My plan \(replacement\)" "45: the replacement is still the installed skill after update"
+echo "  ✓ replacement: reinstalled by every update"
+
+# Test 46 — a stale file in the folder of a replacement goes (clean folder, DEC-009)
+printf 'stale\n' > "$REPL44/references/stale.md"
+(cd "$P44" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/p46.log" 2>&1)
+assert_not_exists "$REPL44/references/stale.md" "46: a stale file of a replacement is removed by update"
+assert_exists "$REPL44/references/ENGINE_RULES.md" "46: the engine file of the base survives the clean install"
+echo "  ✓ replacement: a stale file is removed (clean folder)"
+
+# Test 47 — removing the extension restores the base skill with its engine files, without an update
+(cd "$P44" && node "$ROOT_DIR/dist/cli/index.js" extension remove unikit-ext-plan-repl > "$TMPDIR/p47.log" 2>&1)
+assert_not_contains "$REPL44/SKILL.md" "My plan \(replacement\)" "47: the base skill is back"
+assert_exists "$REPL44/references/ENGINE_RULES.md" "47: the restored base skill has ENGINE_RULES.md right away"
+assert_contains "$REPL44/references/ENGINE_RULES.md" "Engine Rules: Unity" "47: the restored engine file is the unity one"
+assert_not_exists "$REPL44/references/notes.md" "47: the reference of the replacement is gone"
+echo "  ✓ replacement removed: the base skill comes back with its engine files"
+
+# Test 48 — a replacement that declares its own engines/ gets nothing of the base for that path; one WARN
+EXT48="$TMPDIR/unikit-ext-plan-repl-own"
+make_plan_replacement "$EXT48" unikit-ext-plan-repl-own
+mkdir -p "$EXT48/skills/my-plan/engines/godot/references"
+printf '# Replacement rules for Godot\n' > "$EXT48/skills/my-plan/engines/godot/references/ENGINE_RULES.md"
+P48="$TMPDIR/plan-repl-own"
+make_engine_project "$P48" unity
+ext_add "$P48" "$EXT48" "$TMPDIR/p48.log"
+W48=$(count_lines "[WARN][engine-files] unikit-plan: no references/ENGINE_RULES.md for unity" "$TMPDIR/p48.log")
+if [[ "$W48" != "1" ]]; then
+  echo "Assertion failed: 48: exactly one engine-files WARN line on extension add (found $W48)"
+  cat "$TMPDIR/p48.log"; exit 1
+fi
+assert_not_exists "$P48/.claude/skills/unikit-plan/references/ENGINE_RULES.md" "48: the base engine file is not taken for a path the replacement declared"
+echo "  ✓ replacement with its own engines/: the gap is one WARN line, the base file is not taken"
+
+# Test 49 — an extension skill with engine files; the old engine switch (.unikit.json + update) still works
+EXT49="$TMPDIR/unikit-ext-promo"
+mkdir -p "$EXT49/skills/promo/engines/unity/references" "$EXT49/skills/promo/engines/godot/references" "$EXT49/skills/promo/engines/unity/templates"
+cat > "$EXT49/extension.json" << 'EOF'
+{ "name": "unikit-ext-promo", "version": "1.0.0", "skills": ["skills/promo"] }
+EOF
+cat > "$EXT49/skills/promo/SKILL.md" << 'EOF'
+---
+name: promo
+description: Promo capture skill for engine-file tests
+---
+
+# Promo — read references/capture.md
+EOF
+printf 'Unity capture for {{engine_name}}.\n' > "$EXT49/skills/promo/engines/unity/references/capture.md"
+printf 'Godot capture for {{engine_name}}.\n' > "$EXT49/skills/promo/engines/godot/references/capture.md"
+printf 'class Rec {}\n' > "$EXT49/skills/promo/engines/unity/templates/Rec.cs"
+P49="$TMPDIR/promo-engine"
+make_engine_project "$P49" unity
+ext_add "$P49" "$EXT49" "$TMPDIR/p49.log"
+PROMO49="$P49/.claude/skills/promo"
+assert_contains "$PROMO49/references/capture.md" "Unity capture for Unity\." "49: unity capture installed and substituted"
+assert_exists "$PROMO49/templates/Rec.cs" "49: the unity template is installed"
+assert_not_exists "$PROMO49/engines" "49: the engines/ folder is not installed"
+node -e "const fs = require('fs'); const f = process.argv[1]; const c = JSON.parse(fs.readFileSync(f, 'utf8')); c.engine = 'godot'; fs.writeFileSync(f, JSON.stringify(c, null, 2));" "$P49/.unikit.json"
+(cd "$P49" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/p49-update.log" 2>&1)
+assert_not_exists "$PROMO49/templates/Rec.cs" "49: after the switch to godot the unity template is gone"
+assert_contains "$PROMO49/references/capture.md" "Godot capture for Godot 4\." "49: after the switch capture.md is the godot text"
+echo "  ✓ extension skill: engine files follow the engine, the old switch (.unikit.json + update) still works"
+
+# ─────────────────────────────────────────────────────
+# Test 50: a skill name of the manifest that is not one folder name is refused
+# ─────────────────────────────────────────────────────
+# The installer empties `<skillsDir>/<name>` before it writes a skill (DEC-009). A `replaces` value,
+# or the last segment of a `skills` path, that is "", "." or ".." names the skills folder or the
+# agent's config folder itself — `extension add` must refuse the manifest before anything is removed.
+
+P50="$TMPDIR/bad-skill-name"
+make_engine_project "$P50" unity
+printf 'keep\n' > "$P50/.claude/keep-me.txt"
+N50=0
+for case50 in 'replaces|' 'replaces|..' 'skills|.' 'skills|skills/..'; do
+  N50=$((N50 + 1))
+  kind50="${case50%%|*}"; value50="${case50#*|}"
+  EXT50="$TMPDIR/unikit-ext-badname-$N50"
+  mkdir -p "$EXT50/skills/my-plan"
+  printf -- '---\nname: bad\ndescription: bad name test\n---\n\nbody\n' > "$EXT50/SKILL.md"
+  cp "$EXT50/SKILL.md" "$EXT50/skills/my-plan/SKILL.md"
+  if [[ "$kind50" == "replaces" ]]; then
+    printf '{ "name": "unikit-ext-badname-%s", "version": "1.0.0", "replaces": { "skills/my-plan": "%s" } }\n' "$N50" "$value50" > "$EXT50/extension.json"
+  else
+    printf '{ "name": "unikit-ext-badname-%s", "version": "1.0.0", "skills": ["%s"] }\n' "$N50" "$value50" > "$EXT50/extension.json"
+  fi
+  LOG50="$TMPDIR/p50-$N50.log"
+  if ext_add "$P50" "$EXT50" "$LOG50"; then
+    echo "Assertion failed: 50: extension add with $kind50 \"$value50\" must fail"
+    cat "$LOG50"; exit 1
+  fi
+  assert_contains "$LOG50" "Invalid manifest" "50: $kind50 \"$value50\": the manifest is refused"
+  assert_exists "$P50/.claude/keep-me.txt" "50: $kind50 \"$value50\": the agent's config folder is intact"
+  assert_exists "$P50/.claude/skills/unikit/SKILL.md" "50: $kind50 \"$value50\": unikit is intact"
+  assert_exists "$P50/.claude/skills/unikit-plan/SKILL.md" "50: $kind50 \"$value50\": unikit-plan is intact"
+  assert_not_contains "$P50/.unikit.json" "unikit-ext-badname-$N50" "50: $kind50 \"$value50\": the extension is not recorded"
+done
+echo "  ✓ manifest: a skill name that is not one folder name is refused; nothing is removed"
+
+# ─────────────────────────────────────────────────────
+# Test 51: an installed extension whose manifest turned invalid on disk
+# ─────────────────────────────────────────────────────
+# The manifest is read again by `update`, `extension update` and `extension remove`. A replacement
+# value ".." there (stored copy and source alike) is skipped with a warning; nothing is removed, and
+# the removal still restores the base skill.
+
+P51="$TMPDIR/stale-manifest"
+EXT51="$TMPDIR/unikit-ext-stale"
+make_engine_project "$P51" unity
+make_plan_replacement "$EXT51" unikit-ext-stale
+ext_add "$P51" "$EXT51" "$TMPDIR/p51-add.log"
+assert_contains "$P51/.claude/skills/unikit-plan/SKILL.md" "My plan \(replacement\)" "51: the replacement is installed"
+printf 'keep\n' > "$P51/.claude/keep-me.txt"
+BAD51='{ "name": "unikit-ext-stale", "version": "1.0.0", "replaces": { "skills/my-plan": ".." } }'
+printf '%s\n' "$BAD51" > "$P51/.unikit/extensions/unikit-ext-stale/extension.json"
+printf '%s\n' "$BAD51" > "$EXT51/extension.json"
+assert_intact51() {   # <step>
+  assert_exists "$P51/.claude/keep-me.txt" "51: $1: the agent's config folder is intact"
+  assert_exists "$P51/.claude/skills/unikit/SKILL.md" "51: $1: unikit is intact"
+  assert_exists "$P51/.claude/skills/unikit-plan/SKILL.md" "51: $1: unikit-plan is intact"
+}
+
+(cd "$P51" && node "$ROOT_DIR/dist/cli/index.js" update > "$TMPDIR/p51-update.log" 2>&1)
+assert_contains "$TMPDIR/p51-update.log" 'extension "unikit-ext-stale": manifest not found — its assets were not reinstalled' "51: update skips the extension with a warning"
+assert_intact51 "update"
+
+(cd "$P51" && node "$ROOT_DIR/dist/cli/index.js" extension update unikit-ext-stale > "$TMPDIR/p51-ext-update.log" 2>&1) || true
+assert_contains "$TMPDIR/p51-ext-update.log" 'is not one folder name' "51: extension update names the refused skill name"
+assert_intact51 "extension update"
+
+(cd "$P51" && node "$ROOT_DIR/dist/cli/index.js" extension remove unikit-ext-stale > "$TMPDIR/p51-remove.log" 2>&1)
+assert_intact51 "extension remove"
+assert_not_contains "$P51/.claude/skills/unikit-plan/SKILL.md" "My plan \(replacement\)" "51: extension remove restores the base unikit-plan"
+assert_not_contains "$P51/.unikit.json" "unikit-ext-stale" "51: the extension is no longer recorded"
+echo "  ✓ a stored manifest turned invalid: update / extension update skip it, remove restores the base; nothing else is removed"
+
+# ─────────────────────────────────────────────────────
+# Test 52: the forms of a skill path and a base skill name the manifest check takes and refuses
+# ─────────────────────────────────────────────────────
+# The installed folder name of an extension skill is the last segment of its path; a `replaces` value
+# is the folder name itself. A trailing slash or a leading ./ is fine; a backslash is refused on every
+# platform (on POSIX it is part of the name, on Windows a separator).
+
+VERDICTS52=$(node --input-type=module -e "
+  const { validateManifest } = await import('./dist/core/extensions.js');
+  const base = { name: 'unikit-ext-forms', version: '1.0.0' };
+  const cases = [
+    ['skills', 'skills/my-plan', true], ['skills', 'skills/my-plan/', true], ['skills', './skills/my-plan', true],
+    ['skills', '', false], ['skills', '.', false], ['skills', 'skills/..', false], ['skills', 'skills/../..', false],
+    ['skills', 'skills\\\\..', false],
+    ['replaces', 'unikit-plan', true],
+    ['replaces', '', false], ['replaces', '.', false], ['replaces', '..', false], ['replaces', 'a/b', false], ['replaces', 'a\\\\b', false],
+  ];
+  const wrong = [];
+  for (const [field, value, ok] of cases) {
+    const manifest = field === 'skills' ? { ...base, skills: [value] } : { ...base, replaces: { 'skills/x': value } };
+    if (validateManifest(manifest).valid !== ok) wrong.push(field + ' ' + JSON.stringify(value) + (ok ? ' refused' : ' accepted'));
+  }
+  console.log(wrong.length ? wrong.join('; ') : 'ok ' + cases.length);
+" 2>&1)
+if [[ "$VERDICTS52" == "ok 14" ]]; then
+  echo "  ✓ manifest: path forms — trailing slash and ./ taken; empty, ., .., backslash refused (14 cases)"
+else
+  echo "Assertion failed: 52: manifest path forms"
+  echo "Got: $VERDICTS52"
+  exit 1
+fi
+
 echo ""
 echo "extension smoke tests passed"

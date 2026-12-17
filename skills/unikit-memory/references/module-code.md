@@ -233,7 +233,7 @@ Good (reads like prose, tells a future LLM *when* to load this rule):
 > **Load when**: building AI behaviors with NodeCanvas, authoring custom Tasks or Conditions, wiring services into a behavior tree, debugging graph execution order, designing reusable BT subtrees.
 ```
 
-Both lines follow `language.rules` from `.unikit/config.yaml` like the rest of the
+Both lines follow `language.rules` (**Config reads.**) like the rest of the
 prose. Framework names, type names, and other code identifiers stay in English
 regardless of the configured language.
 
@@ -242,7 +242,7 @@ regardless of the configured language.
   core: `code-style.md`, `testing.md`)
 - Location: `.unikit/memory/code/stack/` for Stack, `.unikit/memory/code/core/`
   for Core
-- Language: follow `language.rules` from `.unikit/config.yaml` (default: `en`).
+- Language: follow `language.rules` (**Config reads.**; default: `en`).
   Rule prose, section headings, explanations, and examples use that language.
   Frontmatter keys (`> **Scope**:`, `> **Load when**:`), filenames, rule ids, code
   identifiers, file paths, and framework names always stay in English regardless
@@ -318,7 +318,7 @@ Examples:
 - Lead with the most useful lookup table first (task → answer, or type → class).
 - Cross-link to related reference files when applicable (e.g., between `quickref`
   and `full` tiers, or between module references that overlap).
-- Language follows `language.rules` from `.unikit/config.yaml` (same as main rule
+- Language follows `language.rules` (**Config reads.**; same as main rule
   file).
 - Code identifiers, class names, and paths always stay in English regardless of
   `language.rules`.

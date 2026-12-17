@@ -1,6 +1,6 @@
 # Subagent arguments — the model and the effort of a delegated launch
 
-Read before the first subagent a run launches — by a skill, through a delegation alias or on its own decision, and by a file agent that launches other agents — together with `.unikit/system/subagent-roles.md` and `.unikit/config.yaml`, once per run and never at Bootstrap. Do not restate this contract inside a skill — a skill names the rule and points here; a copy that repeats it drifts, and no test turns red when the two disagree. The pointer in the skill names this agent's two config keys and its built-in default model; this file says what to do with them.
+Read before the first subagent a run launches — by a skill, through a delegation alias or on its own decision, and by a file agent that launches other agents — together with `.unikit/system/subagent-roles.md`, once per run and never at Bootstrap; read the config keys it names as `.unikit/system/config-read.md` says (`unikit-ai config get subagents --json`, one call for every launch of the run). Do not restate this contract inside a skill — a skill names the rule and points here; a copy that repeats it drifts, and no test turns red when the two disagree. The pointer in the skill names this agent's two config keys and its built-in default model; this file says what to do with them.
 
 ## Every launch takes both arguments
 

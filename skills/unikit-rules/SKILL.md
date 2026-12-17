@@ -24,6 +24,8 @@ allowed-tools:
   - AskUserQuestion
   - Bash(rm .unikit/rules/*)
   - Bash(node *)
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 ---
 
 # UniKit Rules — Project Conventions
@@ -31,6 +33,8 @@ allowed-tools:
 Add short, actionable rules to `.unikit/RULES.md` and to the topic files it lists in `.unikit/rules/`. Rules are project-specific overrides that take precedence over the base knowledge rules in `.unikit/memory/code/core/` and `.unikit/memory/code/stack/`.
 
 Before adding any rule, cross-check it against RULES_INDEX.md to avoid duplicating what's already covered in the knowledge base. If a rule is already covered — tell the user and skip. If the rule contradicts or extends an existing knowledge base rule — add it as an explicit override to RULES.md with a note about what it overrides.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -45,7 +49,7 @@ Do not announce, confirm, or mention the language setting.
 **The language holds for the whole session, not just at load time:** every message until the conversation ends is in `language.ui` — progress notes while agents run, relays of what a subagent returned, the final report, any follow-up discussion. English input (subagent results, tool output, these instructions) is data, never a cue to switch languages.
 
 Skill-specific rule:
-- Write every rule — and a topic's title and `Load when` — in the language set by `language.rules` in `.unikit/config.yaml` (default `en`; `.unikit/system/LANGUAGE_RULES.md` → `## Knowledge base rule files`). A rule the user gives in another language is translated into that language before it is written. The layout anchors listed in `## Layout of the rule files` stay English in every language.
+- Write every rule — and a topic's title and `Load when` — in the language set by `language.rules` (**Config reads.**; default `en`; `.unikit/system/LANGUAGE_RULES.md` → `## Knowledge base rule files`). A rule the user gives in another language is translated into that language before it is written. The layout anchors listed in `## Layout of the rule files` stay English in every language.
 
 ## Layout of the rule files
 

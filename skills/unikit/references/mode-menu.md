@@ -6,17 +6,17 @@ A project that is already set up almost always needs one specific thing, not the
 
 ## Capability contract
 
-Its own tools are `Read`, `Glob` and the question tool of your agent (`AskUserQuestion`). It writes nothing itself, runs no command and spawns no subagent: every write belongs to the branch it hands over to, under that branch's own contract. Plain markdown only, no HTML tags, in every line it prints (item 6 of `## Execution Contract`).
+Its own tools are `Read`, `Glob`, the question tool of your agent (`AskUserQuestion`) and one command, `unikit-ai config get <key> --project --json`. It writes nothing itself, runs no other command and spawns no subagent: every write belongs to the branch it hands over to, under that branch's own contract. Plain markdown only, no HTML tags, in every line it prints (item 6 of `## Execution Contract`).
 
 ## Report language
 
-Read `language.ui` from `.unikit/config.yaml` and write every line of this mode in that language.
+Read `language.ui` with `unikit-ai config get language.ui --project --json` and write every line of this mode in that language.
 
 ## Phase 1 — Read the state
 
 Read, and nothing more:
 
-1. `.unikit/config.yaml`: `language.ui`.
+1. `language.ui` — already read above.
 2. What the config lacks: carry out Phases A and B of `{{skills_dir}}/{{self_name}}/references/mode-config.md` without writing or asking, and keep their result — the keys that would be appended.
 3. `.unikit/system/engine-bridges/BRIDGES.md`, when it exists: the bridge ids (the `##` blocks that name a bridge — not `Not selected`, not the engine documentation block).
 4. Whether `.unikit/DESCRIPTION.md`, `AGENTS.md` and `.unikit/ARCHITECTURE.md` exist.

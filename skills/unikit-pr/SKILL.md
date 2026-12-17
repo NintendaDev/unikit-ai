@@ -18,11 +18,15 @@ allowed-tools:
   - Grep
   - Bash(git *)
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 ---
 
 # Pull request author
 
 One author of pull requests: this skill. It writes the title and the text, pushes the branch, opens or updates the branch's pull request, and — only when allowed and only when it is safe — merges it. It writes nothing into a plan and commits nothing.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -58,7 +62,7 @@ The level is resolved in this order — the first that speaks wins:
 
 1. **An explicit token** — the first word of the argument is `remind`, `create` or `merge`.
 2. **The wording of the request**, in any language: "write / describe the PR" → `remind`; "open / create a PR" → `create`; "merge" → `merge`.
-3. **The ceiling** — `git.pull_requests.max_level` in `.unikit/config.yaml`. No key → `create`. A value outside `remind | create | merge` → `create`, and `WARN [pr] git.pull_requests.max_level=<v> is not remind, create or merge; took create`.
+3. **The ceiling** — `git.pull_requests.max_level` (**Config reads.**). No key → `create`. A value outside `remind | create | merge` → `create`, and `WARN [pr] git.pull_requests.max_level=<v> is not remind, create or merge; took create`.
 
 The ceiling is also a limit: a request above it acts at the ceiling, with one line — `INFO [pr] <requested> is above git.pull_requests.max_level=<ceiling> — acting at <ceiling>`. A call carrying the context `checkpoint: task N.M` and no token acts at the ceiling: that is what a PR checkpoint does.
 

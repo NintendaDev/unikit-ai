@@ -44,7 +44,7 @@ export function isPointInjection(injection: ExtensionInjection): injection is Po
 }
 
 /** A path that stays inside the extension directory: relative, no `..` after normalisation. */
-function relativePathError(value: unknown, label: string): string | null {
+export function relativePathError(value: unknown, label: string): string | null {
   const message = `${label} must be a relative path inside the extension directory`;
   if (typeof value !== 'string' || value.length === 0 || value.includes('\0')) return message;
   if (path.isAbsolute(value) || path.posix.isAbsolute(value) || path.win32.isAbsolute(value)) return message;

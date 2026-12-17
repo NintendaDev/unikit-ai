@@ -205,6 +205,15 @@ Drive it from the skill or the CLI:
 Schema note: the registry layout is **schema:2** (module-partitioned). `rules registry migrate`
 upgrades an old schema:1 local registry in place.
 
+- **CLI — engine and settings:**
+  - `engine set <id> [--bridges a,b|none]` — switch the project's engine: bridges, the `code`
+    rules of the new engine, then a normal `update`.
+  - `config get <key> [--project|--global] [--json]` — one setting and where it comes from;
+    the project value wins over the global `~/.unikit/config.yaml`.
+  - `config set|unset --project|--global <key> [<value>]` — change one value, comments kept.
+  - `config list` — every key with its project, global and effective value.
+  - `config edit` — the same as a table in the terminal.
+
 ---
 
 ## Skill vs CLI — which to tell the user

@@ -32,6 +32,7 @@ import {
 import { MODULE_REGISTRY, getModule, listModules, moduleHasInstalledSkills, type Module } from '../../core/modules.js';
 import { fileExists, readJsonFile, writeJsonFile, getBundledRegistryDir } from '../../utils/fs.js';
 import { logInfo, logWarn, logError } from '../../utils/log.js';
+import { PROJECT_OUT_OF_DATE_HINT, PROJECT_OUT_OF_DATE_MESSAGE } from '../../core/constants-engine-set.js';
 
 // --- Exit codes (unified for all unikit rules *) ---
 export const EXIT = {
@@ -93,7 +94,7 @@ function buildRegistry(config: UniKitConfig): ChainedRegistry {
  * to the version half. Only `detect` catches that project — which is the third
  * reason the runner ORs the halves rather than gating on the version.
  */
-async function isProjectStale(projectDir: string, config: UniKitConfig): Promise<boolean> {
+export async function isProjectStale(projectDir: string, config: UniKitConfig): Promise<boolean> {
   const version = config.version;
   const versionStale = !!semver.valid(version) && semver.lt(version, MEMORY_MODULAR_MIN_VERSION);
   const pending = await planMigrationChain({ projectDir }, PROJECT_MEMORY_MIGRATIONS, {
@@ -117,10 +118,8 @@ async function isProjectStale(projectDir: string, config: UniKitConfig): Promise
  */
 async function assertProjectMigrated(projectDir: string, config: UniKitConfig): Promise<void> {
   if (await isProjectStale(projectDir, config)) {
-    console.error(chalk.red('Project is out of date'));
-    console.error(chalk.yellow(
-      'Run `unikit-ai update` in the current project folder first, then retry.',
-    ));
+    console.error(chalk.red(PROJECT_OUT_OF_DATE_MESSAGE));
+    console.error(chalk.yellow(PROJECT_OUT_OF_DATE_HINT));
     exitWithCode(EXIT.PROJECT_OUT_OF_DATE);
   }
 }

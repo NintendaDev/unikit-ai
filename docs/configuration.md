@@ -88,7 +88,7 @@ Two shapes worth calling out:
 | Field | Description |
 |-------|-------------|
 | `version` | Package version at time of install |
-| `engine` | Game engine identifier (`unity`, `godot`, `godot-net`, `unreal-engine-5`) |
+| `engine` | Game engine identifier (`unity`, `godot`, `godot-net`, `unreal-engine-5`). Change it with `unikit-ai engine set <id>` (see [Switching the engine](#switching-the-engine)); editing the field and running `update` still works, but keeps the previous engine's bridges selected and its rules that have the same id and version |
 | `engineBridges.selected` | The selected engine bridges as `key → code` (an MCP-kind bridge: the vendor code it is registered under; a CLI-kind bridge: its binary). It is a **set**: any number of bridges. The **order** is not stored here - see [Bridge order, routing and the rule of a bridge](#bridge-order-routing-and-the-rule-of-a-bridge). A 2.x config kept the engine servers inside `mcp.servers`; `unikit-ai update` splits them - see [Migrating to 3.0.0](migration-3.0.0.md). |
 | `rulesRegistry` | Rules registry URL or local path. Defaults to the official `NintendaDev/unikit-ai-rules` URL. See [Rules Registry](rules-registry.md) for details. |
 | `mcp.servers` | Globally selected **universal** MCP servers (Context7, GitHub, Playwright) as `key → code`. The **key** is the server's file id — the name of its JSON file under `mcp/universal/`, an internal identity that is never written anywhere else. The **value** is the vendor code UniKit registered that server under in the agent's settings file (`mcpServers.<code>`), stored per project because it is the only record of what was actually written. Configs written before 2.0.0 carry a bare `string[]` of file ids here and are converted on the next `unikit-ai init` / `unikit-ai update`. |
@@ -104,6 +104,25 @@ Two shapes worth calling out:
 | `rules.installed` | Currently installed dynamic memory, keyed by module then tier (`modules.code.{core,stack}`, `modules.gamedesign.{core,library}`). Each entry is an object `{ name, source, origin?, version?, installed_hash? }`. See [Rules Registry](rules-registry.md#unikitjson-registry-fields) for field descriptions. Legacy `string[]` entries are normalized to `{ name, source: "installer" }` on load, and the pre-2.0.0 flat `{ core, stack }` form is wrapped under the `code` module. |
 | `rules.providerSelection` | Optional map of MCP / bridge **file ids** to rule choices: `true` = accepted, `false` = declined, missing key = undecided. This controls automatic registry memory installation in `init` / `update`, independently of MCP settings and bridge selection. `rules.installed` records the files actually present. |
 | `genres.installed` | Installed genre profiles as a flat list of `{ id, version }` (optional). Written by `unikit-ai genres install` and by `/unikit-gd-spec`'s best-fit resolve; drives which profiles `installGenreProfiles` delivers into `.unikit/system/gamedesign/genres/`. Orthogonal to `rules.installed` - genres are a seed catalog, not a knowledge module. |
+
+### Switching the engine
+
+```bash
+unikit-ai engine set godot
+unikit-ai engine set godot --bridges none
+unikit-ai engine set unity --bridges unity-cli,coplay-unity-mcp
+```
+
+`engine set <id>` moves a project to another engine in one command:
+
+1. **Bridges.** In a terminal it asks which bridges of the new engine to select (pre-checked: the bridges both engines share, otherwise the package default); `--bridges <ids>|none` answers without the question and is required without a terminal when the new engine has bridges. The bridges of the previous engine leave the selection, and their entries are removed from the agents' settings files (a command-line bridge has none).
+2. **Code rules.** Every `code` rule installed from the registry is fetched again for the new engine, without a version check; a rule you edited locally is kept with a warning, and a rule the new engine does not have is removed together with its reference files. Rules with `source: local`, the bridge rules and the `gamedesign` module are not touched. Everything is read from the registry before the first write: an unreachable registry changes nothing (exit 2).
+3. **`engine`** is written to `.unikit.json`.
+4. **A normal `unikit-ai update`** follows: skills, subagents, extensions and their replacements are installed again with the [engine files](extensions.md#engine-files) of the new engine, and the grants, injections, bridge rules, system files and rules index follow.
+
+It prints one summary line, `Engine: <from> → <to>. Bridges: <ids|none>. Code rules: N refetched, M removed, K kept.`, then the update report. Exit codes: `0` (also when the project is already on that engine), `1` no `.unikit.json`, `2` registry unreachable, `3` an unknown engine or bridge id, a malformed `--bridges`, or no `--bridges` without a terminal, `8` the project needs `unikit-ai update` first.
+
+Editing `engine` in `.unikit.json` by hand and running `update` still works, but it keeps the previous engine's bridges selected, leaves their entries in the settings files, and keeps a `code` rule whose id and version both engines share as the previous engine's text.
 
 ## `.unikit/config.yaml`
 
@@ -298,9 +317,44 @@ Which model, and how much reasoning effort, the subagents that skills and the tw
 
 UniKit keeps no list of model names or effort levels. A value the runtime does not accept makes the launch fail, and the skill repeats the call once without the override with a `WARN [delegation]` line. Cursor, OpenCode, Qwen Code and Universal / Other have no model key in the template and UniKit draws no model slot for them: their call takes no model at all (Cursor, OpenCode), takes one only after you set up the client itself (Qwen Code `agents.modelGrades`), or belongs to a runtime UniKit does not know in advance (Universal / Other). The agent types the skills launch come from the agent profile, not from this file - see [Subagents](subagents.md#subagent-profile-per-agent).
 
+### Global settings — `~/.unikit/config.yaml`
+
+A machine can hold one more settings file: `config.yaml` in the global folder `~/.unikit/` (the `.unikit` folder in your home directory; the `UNIKIT_GLOBAL_DIR` environment variable moves it). It has the same format and keys as the project file, plus the `extensions.<name>` sections of extensions (see [Extension Settings](extensions.md#extension-settings)). It is a layer **under** the project file:
+
+- A value comes from the project file, then from the global file, then from the default of the skill that reads it.
+- Sections merge key by key; a list or a single value in the project replaces the global one. A key the project leaves empty on purpose (`git.base_branch` without git) is a value: the global file does not fill it.
+- Any key can be set globally. A framework key, though, rarely reaches a project from there: `/unikit` writes every key of the template into the project file, so a global framework value applies only where the project lacks the key - a project not set up with `/unikit`, a key you removed by hand, or a key the template gained after the project was set up and not yet actualized. Settings that differ per machine - a folder of an extension on another disk, say - are what the global file is for.
+- `init` and `update` never read or create the folder; the first `unikit-ai config set --global` (or a save in `config edit`) creates it. Without it everything works as before. The `/unikit` skill neither reads nor writes the global file.
+
+#### Commands — `unikit-ai config`
+
+| Command | What it does |
+|---------|--------------|
+| `config get <key> [--project\|--global] [--json]` | Prints one dotted key or a whole section, and where it comes from. No flag: both files merged; a flag: that file only |
+| `config list [--project\|--global] [--json]` | Every key of the template and of the `settings` of installed extensions, plus the undeclared keys a file holds, with each file's value and the value in effect |
+| `config set --project\|--global <key> <value>` | Writes one value. The key must be declared; the value is checked against its type (`true`/`false`, a number, one of a `# a \| b` domain) |
+| `config unset --project\|--global <key>` | Removes one key; a section left empty goes with it |
+| `config edit [--project\|--global]` | A table in the terminal |
+
+```bash
+unikit-ai config get language.ui --json
+unikit-ai config set --global language.ui ru
+unikit-ai config set --project workflow.research_relevance_days -- -5
+unikit-ai config unset --global language.ui
+```
+
+- **`get --json`** prints `{"value":<value or null>,"source":"<source>"}`. `source` is `project`, `global`, `merged` (a section both files contribute to) or `unset`. An unset key is exit 0: the CLI knows no defaults, the reader applies its own.
+- **A write changes one place.** The comments, the alignment and every other value of the file stay byte for byte, and the file is replaced in one step. The project file must already exist (`/unikit` creates it); the global file and its folder are created on the first write. A value that starts with `-` goes after `--`.
+- **`config edit`** edits one file per run. In a project it asks once which one (`--project` / `--global` skip the question; without a project file it edits the global one); outside a project it edits the global file and has no project column. The other file is shown read-only, and the value in effect is recomputed before you save. Changes are written once, on save, the same way as `config set`. Without a terminal it exits 4 and points to `config set` / `config unset`.
+- **Exit codes:** `0` success, `1` no `.unikit.json` for `--project` or no project file to write into, `3` invalid arguments (an undeclared key, a value of the wrong type, both or neither flag on a write, a section where a value is written), `4` `config edit` without a terminal, `5` the file to write is not valid YAML or cannot be written - nothing is written.
+
+#### How skills read settings
+
+Every skill reads a setting with `unikit-ai config get <key> --json`, as `.unikit/system/config-read.md` says (delivered by `init` and `update`), so a global value applies wherever the project has none. `/unikit` is the exception: it reads its own values with `--project` and writes the project file itself. When `unikit-ai` cannot run from the agent's shell, a skill reads `.unikit/config.yaml` alone and prints `WARN [config] unikit-ai config unavailable — read the project file only` - global values do not apply then.
+
 ### How new keys reach an existing project
 
-A key added to this template after your project was bootstrapped does not arrive on its own: `unikit-ai init` only prints a hint about the file and `unikit-ai update` never touches it. `.unikit/config.yaml` is written by the `/unikit` skill and by nothing else, so there are exactly **three** paths, and the differences between them are deliberate.
+A key added to this template after your project was bootstrapped does not arrive on its own: `unikit-ai init` only prints a hint about the file and `unikit-ai update` never touches it. `.unikit/config.yaml` is created and actualized by the `/unikit` skill; `unikit-ai config set|unset|edit --project` change one value of an existing file and keep its comments, but never append the missing keys of the template. So there are exactly **three** paths that bring a new key, and the differences between them are deliberate.
 
 | Path | Entered by | What it does with a missing key |
 |------|-----------|--------------------------------|
@@ -316,7 +370,7 @@ The actualization mode sorts every leaf key of the template into one of six buck
 2. Absent, template value is a `{{PLACEHOLDER}}` → **asked**.
 3. Present but empty → treated exactly as absent. An empty value is a normal state, not a fault: `git.base_branch` is deliberately left empty in no-git mode. Exception: an empty `subagents.model.<agent>.<role>` or `subagents.effort.<agent>.<role>` is a deliberate choice (pass no model, pass no effort), so it is kept as it is; an absent key is appended with its template value, and an agent that holds one scalar where the template has a map of roles (the form of earlier releases) is left as it is and listed as skipped.
 4. Present but outside a **declared** domain → asked. A domain is declared by exactly one thing: an inline `# a | b` comment standing beside the value. An `Options:` or `Examples:` list inside a comment block is prose for the reader, not a domain. Which keys carry one is settled by the template alone — this page deliberately does not list them, so the two cannot drift apart.
-5. Present in your file but absent from the template → **reported, never deleted**. This is usually a key you added on purpose.
+5. Present in your file but absent from the template → **reported, never deleted**. This is usually a key you added on purpose. Keys under the top-level `extensions` section are settings of installed extensions, declared in their manifests: they are neither reported nor touched.
 6. `language.rules` and `language.technical_terms` → **not touched at all**.
 
 **The template is the single place these facts are declared.** Whether a key is defaulted silently or asked about follows from the template itself: a `{{PLACEHOLDER}}` value means "needs a human", a literal means "safe to default", and an inline `# a | b` declares a domain. Nothing about any specific key is written down a second time in the skill, so adding a key to the template is the whole change. Should a fact ever appear that this encoding cannot express — "ask even though it is a literal", or "deprecated: report but never append" — that is the moment to extend the template with a marker class, and not before: markers would have to be stripped out again when the config is written, and the comments are precisely what makes a setting discoverable.
@@ -538,7 +592,7 @@ Mechanics worth knowing:
 - It is **copied, not merged**. Each bridge gets a folder of its own, so there is nothing to concatenate and no per-contributor heading; subdirectories are copied as they are, so the tree may grow past its two starting files.
 - Every delivered `.md` gets a **provenance stamp** under its title — a small table with one row, `bridge | <id>`, plus a comment saying to fix the source rather than the copy. That stamp is your project's only record of *whose* exceptions are on disk, and it is what the header of `.unikit/bridge-notes/<bridge>.md` is compared against at Bootstrap. It is the bridge id and nothing else, which is worth more than it sounds: a delivered file is byte-identical between runs for as long as the tree and the bridge are unchanged, so an unexpected diff in `.unikit/system/engine-bridges/` is a signal rather than the daily noise a delivery date used to produce.
 - Like `cli-contract.md` and `dev-principles.md`, the tree is a **system asset — not hash-tracked**. Every `init` / `update` rewrites it from source, so local edits are lost. Findings of your own go in `.unikit/bridge-notes/<bridge>.md` (below); durable project knowledge goes in `.unikit/memory/`.
-- Orphans are deleted across the **whole subtree**, not just `*.md`. Switching engines (or deselecting a bridge) clears the stale tree rather than leaving a Unity tree in a Godot project.
+- Orphans are deleted across the **whole subtree**, not just `*.md`. Switching engines with `unikit-ai engine set` (or deselecting a bridge) clears the stale tree rather than leaving a Unity tree in a Godot project.
 
 ### Project findings - `.unikit/bridge-notes/<bridge>.md`
 
@@ -869,6 +923,7 @@ your-unity-project/
 │   │   ├── subagent-arguments.md  # How the model and the effort of a subagent launch are settled - read by every skill that can launch a subagent and by the two coordinators
 │   │   ├── subagent-roles.md      # Which role (reader, validator, executor) each subagent launch has - read with subagent-arguments.md
 │   │   ├── user-questions.md      # How a skill asks you a question and waits for the answer - read before the first question by every skill and agent file that can ask you one
+│   │   ├── config-read.md         # How a skill reads a setting - with unikit-ai config get, the project value over ~/.unikit/config.yaml
 │   │   ├── gamedesign/            # Game-design system assets
 │   │   │   ├── gd-principles.md    # The design working contract - slim core
 │   │   │   ├── gd-authoring.md     # + 6 shards, each read only by the skills that need it

@@ -431,6 +431,20 @@ assert_not_contains "$USER_QUESTIONS_PATH" '\{\{' \
   "user-questions.md is a flat copy — no unresolved {{vars}}"
 
 # ─────────────────────────────────────────────────────
+# Test 1b-cfr: config-read.md installed as a system asset (flat copy, no vars)
+# How a skill reads a setting (`unikit-ai config get`); every skill carries the **Config reads.** pointer to it.
+# A byte-equal copy of data/config-read.md. Update-path coverage is test-update.sh 30cfr; the init.ts call site
+# is SA-1's job.
+# ─────────────────────────────────────────────────────
+CONFIG_READ_PATH="$CLAUDE_DIR/.unikit/system/config-read.md"
+assert_exists "$CONFIG_READ_PATH" "config-read.md created in .unikit/system/"
+if ! cmp -s "$CONFIG_READ_PATH" "$ROOT_DIR/data/config-read.md"; then
+  echo "Assertion failed: .unikit/system/config-read.md differs from data/config-read.md (must be a flat copy)"
+  exit 1
+fi
+echo "  ✓ config-read.md is a byte-equal flat copy of data/config-read.md"
+
+# ─────────────────────────────────────────────────────
 # Test 1b-mcp: the engine-bridge layer, EMPTY branch — this fixture selects zero
 # bridges (engineBridges.selected = {}), so nothing contributes a tree or a
 # BRIDGES.md and the directory must NOT be created. installEngineBridges treats an
@@ -981,7 +995,7 @@ KIMI_INIT_OUTPUT="$TMPDIR/kimi-init.out"
 ") > "$KIMI_INIT_OUTPUT" 2>&1
 assert_contains "$KIMI_INIT_OUTPUT" '\.kimi-code/kimi-subagent-models\.toml' \
   "Kimi init welcome prints the pool template path"
-assert_contains "$KIMI_INIT_OUTPUT" 'does not write global config' \
+assert_contains "$KIMI_INIT_OUTPUT" 'does not write the Kimi global config' \
   "Kimi init welcome says global config is not written"
 
 KIMI_UPDATE_OUTPUT="$TMPDIR/kimi-update.out"
@@ -1430,7 +1444,7 @@ cat > "$GODOT_DIR/.unikit.json" << 'EOF'
       "id": "claude",
       "skillsDir": ".claude/skills",
       "subagentsDir": ".claude/agents",
-      "installedSkills": ["unikit", "unikit-architecture"],
+      "installedSkills": ["unikit", "unikit-architecture", "unikit-plan"],
       "installedSubagents": []
     }
   ],
@@ -1462,15 +1476,12 @@ echo "  ✓ unikit-architecture: architecture-layout.mjs and both mode reference
 assert_contains "$GODOT_DIR/.claude/skills/unikit/references/ENGINE_RULES.md" \
   "Engine Rules: Godot" "Godot ENGINE_RULES.md should have Godot header"
 
-# The planning vocabulary now ships for godot too, and it arrives even though the fixture
-# above lists only unikit + unikit-architecture in installedSkills.
-#
-# DO NOT DELETE AS "asserting what installedSkills already promises" — it promises the
-# opposite. installEngineTemplates iterates engineConfig.skillTemplates from engines.ts and
-# NEVER consults installedSkills; it creates the skill directory itself. The unikit-plan slot
-# IS declared for godot, so the delivery is driven by the slot alone. This assertion is what
-# notices if that ever changes, or if GODOT_RULES.md is removed from
-# data/engine-templates/skills/unikit-plan/.
+# The planning vocabulary ships for godot too. It is an engine file of the skill
+# (skills/unikit-plan/engines/godot/references/ENGINE_RULES.md), laid over references/ by the skill
+# install itself — so it arrives with an INSTALLED unikit-plan only, which is why the fixture lists
+# it (the retired template step wrote it into the folder of a skill that was not installed).
+# This assertion is what notices if the godot engine file of unikit-plan is removed, or if the
+# overlay stops laying it over references/.
 assert_exists "$GODOT_DIR/.claude/skills/unikit-plan/references/ENGINE_RULES.md" \
   "unikit-plan ENGINE_RULES.md should be installed for godot"
 assert_contains "$GODOT_DIR/.claude/skills/unikit-plan/references/ENGINE_RULES.md" \
@@ -1481,10 +1492,10 @@ echo "  ✓ ENGINE_RULES.md: installed for godot engine (unikit, unikit-architec
 # ─────────────────────────────────────────────────────
 # Test 8b: engine-template delivery on godot-net and unreal-engine-5
 # ─────────────────────────────────────────────────────
-# The two engines installEngineTemplates had no coverage for at all — and godot-net is the
-# ONE engine whose slots diverge per skill (engines.ts: plan → GODOT_NET_RULES.md, docs →
-# the shared GODOT_RULES.md). A mix-up there hands the user another engine's file and
-# nothing else in the suite would notice.
+# The two engines the old template step had no coverage for at all — and godot-net is the
+# ONE engine whose engine files diverge per skill: godot-net inherits unikit-docs engine
+# files from godot (ENGINE_REGISTRY parent), while plan has its own godot-net file. A mix-up
+# there hands the user another engine's file and nothing else in the suite would notice.
 #
 # Asserted by EXACT HEADERS, one per file, because the headers are set per skill and there
 # is no shared template: only the header distinguishes "godot-net got its own vocabulary"
@@ -1492,8 +1503,9 @@ echo "  ✓ ENGINE_RULES.md: installed for godot engine (unikit, unikit-architec
 #
 # seed_rule is deliberately NOT called: neither engine exists in the minimal-valid fixture.
 # That is fine and measured — `update` exits 0, prints "Rules up to date", and still
-# delivers every declared engine template. It matters because run_update swallows output
-# and `set -euo pipefail` would take the whole script down on a non-zero code.
+# installs every listed skill with its engine files. It matters because run_update swallows
+# output and `set -euo pipefail` would take the whole script down on a non-zero code.
+# Engine files arrive with an INSTALLED skill only, so each fixture lists the skills it asserts.
 #
 # assert_contains is grep -qE, so the patterns are ERE: the dot in ".NET" is escaped.
 
@@ -1510,7 +1522,7 @@ cat > "$GODOT_NET_DIR/.unikit.json" << 'EOF'
       "id": "claude",
       "skillsDir": ".claude/skills",
       "subagentsDir": ".claude/agents",
-      "installedSkills": ["unikit"],
+      "installedSkills": ["unikit", "unikit-plan", "unikit-verify", "unikit-docs"],
       "installedSubagents": []
     }
   ],
@@ -1543,7 +1555,7 @@ cat > "$UE5_DIR/.unikit.json" << 'EOF'
       "id": "claude",
       "skillsDir": ".claude/skills",
       "subagentsDir": ".claude/agents",
-      "installedSkills": ["unikit"],
+      "installedSkills": ["unikit", "unikit-plan", "unikit-verify"],
       "installedSubagents": []
     }
   ],
@@ -3310,8 +3322,10 @@ assert_not_contains "$ROUTE_SKILL/SKILL.md" '\{\{(skills_dir|self_name)\}\}' "br
 assert_contains "$ROUTE_SKILL/SKILL.md" '\.claude/skills/unikit-bridge-route/references/format\.md' "bridge route: the reference is named by its installed path"
 assert_contains "$ROUTE_SKILL/SKILL.md" 'AskUserQuestion' "bridge route: the question tool is granted"
 assert_contains "$ROUTE_SKILL/SKILL.md" '^\*\*User questions\.\*\* Right before your first question' "bridge route: the user-questions pointer is carried"
-if grep -qE '^  - (Bash|Agent|Skill)' "$ROUTE_SKILL/SKILL.md"; then
-  echo "Assertion failed: bridge route must be granted no shell, subagent or skill"; exit 1
+# The one shell grant is the config read every skill carries (**Config reads.**, CFR-2).
+ROUTE_EXTRA_GRANTS="$({ grep -E '^  - (Bash|PowerShell|Agent|Skill)' "$ROUTE_SKILL/SKILL.md" || true; } | { grep -vxF -e '  - Bash(unikit-ai config get *)' -e '  - PowerShell(unikit-ai config get *)' || true; })"
+if [[ -n "$ROUTE_EXTRA_GRANTS" ]]; then
+  echo "Assertion failed: bridge route must be granted no shell beyond the config read, no subagent and no skill"; exit 1
 fi
 CODEX_ROUTE_FORMAT="$DOCS_SKILLS_DIR/.codex/skills/unikit-bridge-route/references/format.md"
 assert_exists "$CODEX_ROUTE_FORMAT" "bridge route (codex): the routing file format is delivered"
@@ -3411,5 +3425,12 @@ echo "  ✓ agent-filter no-leak sweep: 0 leaks across $SWEPT_FILE_COUNT install
 
 echo ""
 node "$ROOT_DIR/scripts/test-provider-rule-flow.mjs"
+
+# REQ-011: init / update never create the global settings folder (UNIKIT_GLOBAL_DIR, test-fixtures.sh).
+if [[ -e "$UNIKIT_GLOBAL_DIR" ]]; then
+  echo "Assertion failed: the global settings folder was created by the CLI: $UNIKIT_GLOBAL_DIR"
+  exit 1
+fi
+echo "  ✓ global settings folder: not created by any run of this script"
 
 echo "install smoke tests passed"

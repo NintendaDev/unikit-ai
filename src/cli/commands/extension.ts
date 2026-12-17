@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import { loadConfig, saveConfig } from '../../core/config.js';
 import {
   resolveExtension, findExtensionRecord, classifySource,
-  loadExtensionManifest, getExtensionDir, type ResolvedExtension,
+  loadExtensionManifest, getExtensionDir, validateNewExtensionName, type ResolvedExtension,
 } from '../../core/extensions.js';
 import {
   commitResolvedExtension, removeExtension, restoreBaseSkills, disposeResolvedExtension,
@@ -54,6 +54,11 @@ export async function extensionAddCommand(source: string, options: ExtensionAddO
 
     // Check if already installed
     const existing = findExtensionRecord(config.extensions ?? [], manifest.name);
+    // A NEW extension takes a name without '.' (DEC-023); an installed one with a dot upgrades (DEC-024).
+    if (!existing) {
+      const nameError = validateNewExtensionName(manifest.name);
+      if (nameError) throw new Error(nameError);
+    }
     if (existing) {
       console.log(chalk.yellow(`Extension "${manifest.name}" is already installed (v${existing.version}).`));
       console.log(chalk.dim('Upgrading to new version...\n'));

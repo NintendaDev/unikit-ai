@@ -1,10 +1,17 @@
+import { ENGINE_REGISTRY_MESSAGES } from './constants-engine-files.js';
+
 export interface EngineConfig {
   id: string;
   displayName: string;
   codeLanguage: string;
   memoryDir: string;
   bridgesDir: string;
-  skillTemplates: Record<string, string>;
+  /**
+   * Id of the engine whose skill engine files this engine inherits, path by path
+   * (`engines/<parent>/P`), when it has no file of its own. Files only — never the
+   * `unikit:engines` blocks, which match the exact id.
+   */
+  parent?: string;
 }
 
 const ENGINE_REGISTRY: Record<string, EngineConfig> = {
@@ -14,13 +21,6 @@ const ENGINE_REGISTRY: Record<string, EngineConfig> = {
     codeLanguage: 'C#',
     memoryDir: 'unity',
     bridgesDir: 'unity',
-    skillTemplates: {
-      unikit: 'UNITY_RULES.md',
-      'unikit-architecture': 'UNITY_RULES.md',
-      'unikit-docs': 'UNITY_RULES.md',
-      'unikit-plan': 'UNITY_RULES.md',
-      'unikit-verify': 'UNITY_RULES.md',
-    },
   },
   godot: {
     id: 'godot',
@@ -28,13 +28,6 @@ const ENGINE_REGISTRY: Record<string, EngineConfig> = {
     codeLanguage: 'GDScript',
     memoryDir: 'godot',
     bridgesDir: 'godot',
-    skillTemplates: {
-      unikit: 'GODOT_RULES.md',
-      'unikit-architecture': 'GODOT_RULES.md',
-      'unikit-docs': 'GODOT_RULES.md',
-      'unikit-plan': 'GODOT_RULES.md',
-      'unikit-verify': 'GODOT_RULES.md',
-    },
   },
   'godot-net': {
     id: 'godot-net',
@@ -42,13 +35,8 @@ const ENGINE_REGISTRY: Record<string, EngineConfig> = {
     codeLanguage: 'C#',
     memoryDir: 'godot-net',
     bridgesDir: 'godot',
-    skillTemplates: {
-      unikit: 'GODOT_NET_RULES.md',
-      'unikit-architecture': 'GODOT_NET_RULES.md',
-      'unikit-docs': 'GODOT_RULES.md',
-      'unikit-plan': 'GODOT_NET_RULES.md',
-      'unikit-verify': 'GODOT_NET_RULES.md',
-    },
+    // Engine files: inherits from godot via `parent` (per path, files only).
+    parent: 'godot',
   },
   'unreal-engine-5': {
     id: 'unreal-engine-5',
@@ -56,20 +44,13 @@ const ENGINE_REGISTRY: Record<string, EngineConfig> = {
     codeLanguage: 'C++',
     memoryDir: 'unreal-engine-5',
     bridgesDir: 'unreal-engine-5',
-    skillTemplates: {
-      unikit: 'UNREAL_ENGINE_5_RULES.md',
-      'unikit-architecture': 'UNREAL_ENGINE_5_RULES.md',
-      'unikit-docs': 'UNREAL_ENGINE_5_RULES.md',
-      'unikit-plan': 'UNREAL_ENGINE_5_RULES.md',
-      'unikit-verify': 'UNREAL_ENGINE_5_RULES.md',
-    },
   },
 };
 
 export function getEngineConfig(id: string): EngineConfig {
   const config = ENGINE_REGISTRY[id];
   if (!config) {
-    throw new Error(`Unknown engine: ${id}`);
+    throw new Error(ENGINE_REGISTRY_MESSAGES.unknownEngine(id));
   }
 
   return config;
@@ -84,4 +65,14 @@ export function getEngineChoices(): Array<{ name: string; value: string }> {
 
 export function getAllEngineIds(): string[] {
   return Object.keys(ENGINE_REGISTRY);
+}
+
+/** Parent engine id for engine-file inheritance, or null (no parent or unknown id). */
+export function getEngineParent(engineId: string): string | null {
+  return ENGINE_REGISTRY[engineId]?.parent ?? null;
+}
+
+/** True when the id is a key of ENGINE_REGISTRY (exact, case-sensitive). */
+export function isKnownEngineId(engineId: string): boolean {
+  return Object.prototype.hasOwnProperty.call(ENGINE_REGISTRY, engineId);
 }

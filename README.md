@@ -92,6 +92,8 @@ Select one or more during `unikit-ai init`. See [Agents](docs/agents.md) for age
 npm install -g unikit-ai    # install
 unikit-ai self-update       # later: update the CLI itself from npm
 unikit-ai update            # bring the project up to the installed CLI
+unikit-ai engine set godot  # switch the project's engine
+unikit-ai config edit       # edit settings (project or global)
 ```
 
 `unikit-ai self-update` upgrades UniKit AI itself - the CLI on your machine - to the latest version on npm. `unikit-ai update` then brings the current project up to the version installed on this machine, reinstalling only what changed.
@@ -100,7 +102,7 @@ unikit-ai update            # bring the project up to the installed CLI
 unikit-ai init              # in your game project directory
 ```
 
-The wizard asks which AI agent you use and which game engine, configures the MCP servers, and installs the skills, subagents and engine templates.
+The wizard asks which AI agent you use and which game engine, configures the MCP servers, and installs the skills (with the files of your engine) and subagents.
 
 **[Context7](https://github.com/upstash/context7)** is also recommended - the agent uses it for generating framework rules and deep research of libraries and APIs.
 
@@ -326,9 +328,9 @@ UniKit AI works alongside any other AI framework - it uses its own config direct
 | [Game-Design Module](docs/gamedesign.md)        | Game design authoring and genre profiles                 |
 | [Dynamic Memory](docs/dynamic-memory.md)        | Core and stack rules, the memory pipeline                |
 | [Memory & Skill Evolution](docs/evolve.md)      | How fix patches turn into rules                          |
-| [Configuration](docs/configuration.md)          | Project config, MCP servers, project structure           |
+| [Configuration](docs/configuration.md)          | Project and global settings, `config`, `engine set`, MCP |
 | [Rules Registry](docs/rules-registry.md)        | Remote rules registry and its CLI commands               |
-| [Extensions](docs/extensions.md)                | Third-party skills, injections, MCP servers              |
+| [Extensions](docs/extensions.md)                | Third-party skills, engine files, settings, injections   |
 
 ---
 

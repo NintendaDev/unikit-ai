@@ -462,6 +462,13 @@ if [[ -z "${UNIKIT_OFFICIAL_REGISTRY_URL:-}" ]]; then
     unset _UNIKIT_FIXTURES_DIR
 fi
 
+# The global settings folder of the developer must never change a test result: point it at a
+# per-run folder that does not exist (no folder = no global layer, exactly as on a clean machine).
+if [[ -z "${UNIKIT_GLOBAL_DIR:-}" ]]; then
+    UNIKIT_GLOBAL_DIR="$(normalize_path_for_json "${TMPDIR:-/tmp}/unikit-test-global-$$")"
+    export UNIKIT_GLOBAL_DIR
+fi
+
 # Resolve a fake-registry fixture name to its absolute path. The fixture
 # tree lives under `scripts/test-fixtures/<name>/` and ships a root
 # manifest.json plus at least one engine subdirectory.

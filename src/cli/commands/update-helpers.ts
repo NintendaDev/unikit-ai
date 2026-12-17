@@ -1,6 +1,6 @@
 import chalk from 'chalk';
 import path from 'path';
-import type { ExtensionRecord, UniKitConfig } from '../../core/config.js';
+import type { UniKitConfig } from '../../core/config.js';
 import { SKILL_RENAMES } from '../../core/skill-renames.js';
 import { fileExists } from '../../utils/fs.js';
 import { UNIKIT_DIR } from '../../core/constants.js';
@@ -138,14 +138,4 @@ export async function warnRenamedSkillContext(projectDir: string, installedBefor
       logWarn('skills', `.unikit/skill-context/${old}/ belongs to the renamed skill; move it to .unikit/skill-context/${next}/ (it is not read under the old name)`);
     }
   }
-}
-
-/**
- * The extensions that replaced a base skill which has just been renamed. `updateSkills` removed the
- * old directory (and the replacement in it) and installed the new base skill; their files have to go
- * back under the new base name.
- */
-export function extensionsReplacingRenamedSkills(extensions: ExtensionRecord[], installedBefore: Set<string>): ExtensionRecord[] {
-  const targets = new Set(Object.entries(SKILL_RENAMES).filter(([old]) => installedBefore.has(old)).map(([, next]) => next));
-  return extensions.filter(ext => Object.keys(ext.replacedSkills ?? {}).some(baseName => targets.has(baseName)));
 }

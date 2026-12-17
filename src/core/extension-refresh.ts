@@ -17,6 +17,7 @@ import {
 } from './extension-selection.js';
 import { EXTENSION_KIND_TITLES, EXTENSION_SELECTION_LOG_COMPONENT } from './constants.js';
 import { logInfo } from '../utils/log.js';
+import { EXTENSION_PACKAGE_MESSAGES } from './constants-extension-package.js';
 
 /** Items of one extension that are still undecided after a refresh, as "Skills: name" labels. */
 export interface PendingExtensionItems {
@@ -72,6 +73,10 @@ export async function refreshExtensions(
 
     try {
       resolved = await resolveExtension(ext.source);
+      // A source that renamed itself would be installed next to the old one: refused, the old one stays.
+      if (resolved.manifest.name !== ext.name) {
+        throw new Error(EXTENSION_PACKAGE_MESSAGES.renamedSource(ext.name, resolved.manifest.name));
+      }
       const extensionDir = getExtensionDir(projectDir, ext.name);
       const previousManifest = await loadExtensionManifest(extensionDir);
       const prior = priorSelectionOf(ext, previousManifest);

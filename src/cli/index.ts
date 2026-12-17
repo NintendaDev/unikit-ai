@@ -20,6 +20,18 @@ import {
 import {
   genresListCommand, genresShowCommand, genresInstallCommand,
 } from './commands/genres.js';
+import { engineSetCommand } from './commands/engine.js';
+import { configGetCommand, configSetCommand, configUnsetCommand, exitOnArgumentError } from './commands/config.js';
+import { configListCommand } from './commands/config-list.js';
+import { configEditCommand } from './commands/config-edit.js';
+import {
+  CONFIG_GROUP_DESCRIPTION, CONFIG_GET_DESCRIPTION, CONFIG_LIST_DESCRIPTION, CONFIG_SET_DESCRIPTION,
+  CONFIG_UNSET_DESCRIPTION, CONFIG_PROJECT_FLAG_DESCRIPTION, CONFIG_GLOBAL_FLAG_DESCRIPTION,
+  CONFIG_JSON_FLAG_DESCRIPTION, CONFIG_EDIT_DESCRIPTION,
+} from '../core/constants-config.js';
+import {
+  ENGINE_GROUP_DESCRIPTION, ENGINE_SET_BRIDGES_DESCRIPTION, ENGINE_SET_DESCRIPTION,
+} from '../core/constants-engine-set.js';
 import { getCurrentVersion, loadConfig } from '../core/config.js';
 import { loadAllExtensions } from '../core/extensions.js';
 import { setVerbose } from '../utils/log.js';
@@ -231,6 +243,53 @@ genres
   .description('Install one or more genre profiles into .unikit/system/gamedesign/genres/ (by id or alias; idempotent)')
   .option('--force', 'Re-copy profiles that are already installed')
   .action((ids: string[], options: { force?: boolean }) => genresInstallCommand(ids, options));
+
+// --- Engine commands ---
+//
+// `engine set <id>` switches the project to another engine (DEC-007, DEC-021): bridges, code rules,
+// then a normal update. Exit codes are a subset of `rules`: 0/1/2/3/8.
+
+const engine = program.command('engine').description(ENGINE_GROUP_DESCRIPTION);
+engine.command('set <id>')
+  .description(ENGINE_SET_DESCRIPTION)
+  .option('--bridges <ids>', ENGINE_SET_BRIDGES_DESCRIPTION)
+  .action((id: string, options: { bridges?: string }) => engineSetCommand(id, options));
+
+// --- Config commands ---
+//
+// The project file `.unikit/config.yaml` over the global file `~/.unikit/config.yaml` (DEC-011…DEC-024).
+// The flags live on the subcommands only (no parent/subcommand flag quirk). Exit codes: 0/1/3/4/5.
+// An extra argument or an unknown option (a value `-5` written before `--`) exits 3, not 1.
+
+const cfg = program.command('config').description(CONFIG_GROUP_DESCRIPTION);
+const configCommand = (spec: string) => cfg.command(spec).allowExcessArguments(false).exitOverride(exitOnArgumentError);
+configCommand('get <key>')
+  .description(CONFIG_GET_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .option('--json', CONFIG_JSON_FLAG_DESCRIPTION)
+  .action(configGetCommand);
+configCommand('list')
+  .description(CONFIG_LIST_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .option('--json', CONFIG_JSON_FLAG_DESCRIPTION)
+  .action(configListCommand);
+configCommand('set <key> <value>')
+  .description(CONFIG_SET_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .action(configSetCommand);
+configCommand('unset <key>')
+  .description(CONFIG_UNSET_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .action(configUnsetCommand);
+configCommand('edit')
+  .description(CONFIG_EDIT_DESCRIPTION)
+  .option('--project', CONFIG_PROJECT_FLAG_DESCRIPTION)
+  .option('--global', CONFIG_GLOBAL_FLAG_DESCRIPTION)
+  .action(configEditCommand);
 
 async function loadExtensionCommands(): Promise<void> {
   try {

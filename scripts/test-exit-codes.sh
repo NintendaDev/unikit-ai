@@ -7,20 +7,16 @@
 # call, and asserts that every documented exit code in cli-contract.md
 # (0-8) is exercised by at least one test.
 #
-# One code is intentionally exempt from the strict check:
-#   - 4 (NOT_PERMITTED) — the EXIT enum reserves this slot but rules.ts
-#     does NOT currently wire any code path to it (the variadic install
-#     absorbs "already installed" into the report as ↻, so the legacy
-#     single-id handler's exit-4 branch is gone). The check prints a
-#     note but does not fail while the reservation is unused.
+# No code is exempt any more. Code 4 (NOT_PERMITTED) was: `rules *` wires
+# no path to it (the variadic install absorbs "already installed" into the
+# report as ↻). `config edit` without a terminal now exits 4 (GC-16 in
+# test-config-cli.sh), so it joined the strict set. The exemption audit
+# below stays for a future reserved code.
 #
 # Code 2 (NETWORK_ERROR) used to be exempt — it now has a DETERMINISTIC
 # reproduction: `rules registry status http://127.0.0.1:1` hits a refused
 # connection (no listener on port 1) → unreachable → exit 2, with no real
 # network or fallback-chain teardown needed (see test-rules-registry-status.sh).
-#
-# When NOT_PERMITTED starts being used, extend the strict covered set and
-# remove its exemption.
 #
 # Usage: ./scripts/test-exit-codes.sh
 
@@ -45,6 +41,8 @@ RULES_TEST_FILES=(
     "$SCRIPT_DIR/test-rules-registry-status.sh"
     "$SCRIPT_DIR/test-rules-migrate.sh"
     "$SCRIPT_DIR/test-registry-format.sh"
+    "$SCRIPT_DIR/test-engine-set.sh"
+    "$SCRIPT_DIR/test-config-cli.sh"
 )
 
 # Extract the set of exit codes referenced by the rules test suite.
@@ -70,9 +68,10 @@ done
 # Exit codes the contract requires tests for. Keep in sync with the
 # EXIT enum in src/cli/commands/rules.ts and the table in
 # data/cli-contract.md.
-REQUIRED_CODES=(0 1 2 3 5 6 7 8)
-# Exempt codes — documented but not deterministically reachable.
-EXEMPT_CODES=(4)
+REQUIRED_CODES=(0 1 2 3 4 5 6 7 8)
+# Exempt codes — documented but not deterministically reachable. Code 4 left this list with
+# `config edit` (GC-16 in test-config-cli.sh: no terminal → 4).
+EXEMPT_CODES=()
 
 echo -e "\nStrict check: codes ${REQUIRED_CODES[*]} must each have at least one test"
 
@@ -84,9 +83,11 @@ for code in "${REQUIRED_CODES[@]}"; do
     fi
 done
 
-echo -e "\nExemption audit: codes ${EXEMPT_CODES[*]} (documented, not deterministically reachable)"
+if (( ${#EXEMPT_CODES[@]} == 0 )); then
+    echo -e "\nExemption audit: no exempt codes"
+fi
 
-for code in "${EXEMPT_CODES[@]}"; do
+for code in ${EXEMPT_CODES[@]+"${EXEMPT_CODES[@]}"}; do
     if echo "$COVERED_CODES" | grep -q "^${code}$"; then
         pass "exit code $code is EXERCISED — consider promoting to required"
     else
