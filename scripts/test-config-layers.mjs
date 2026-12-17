@@ -264,6 +264,20 @@ try {
   try { await writeConfigTextAtomic(path.join(blocker, 'config.yaml'), 'a: 1\n'); } catch (error) { writeError = error; }
   check('GC-u31', 'a write into a file path fails with ConfigWriteError', writeError instanceof (yamlEdit.ConfigWriteError ?? class {}), String(writeError));
 
+  // GC-u32: a settings file that exists but cannot be read is not "missing" — a write that took it for missing
+  // would replace it with the header and one key. A folder at the file path fails the read on every platform.
+  const unreadablePath = path.join(tmp, 'unreadable.yaml');
+  fs.mkdirSync(unreadablePath);
+  const unreadable = await readConfigLayer('global', unreadablePath);
+  check('GC-u32', 'an unreadable file exists and carries an error, no text and no data',
+    unreadable.exists && unreadable.error !== null && unreadable.text === null && unreadable.data === null, JSON.stringify(unreadable));
+  const warnedUnreadable = [];
+  const warnBefore = console.warn;
+  console.warn = (line) => warnedUnreadable.push(String(line));
+  reportIgnoredLayers({ project: null, global: unreadable });
+  console.warn = warnBefore;
+  check('GC-u32', 'one WARN says the file cannot be read', warnedUnreadable.length === 1 && warnedUnreadable[0].includes('cannot be read'), JSON.stringify(warnedUnreadable));
+
   // GC-u21: the two folder variables
   const rendered = processTemplate('a {{unikit_project_dir}} b {{unikit_global_dir}}', buildTemplateVars(getAgentConfig('claude')));
   check('GC-u21', 'both folders substitute literally', rendered === 'a .unikit b ~/.unikit', rendered);
@@ -276,4 +290,4 @@ if (failures.length > 0) {
   console.log(`config-layers: ${failures.length} failed, ${passed} passed`);
   process.exit(1);
 }
-console.log(`config-layers: ${passed} checks passed (GC-u1…GC-u31)`);
+console.log(`config-layers: ${passed} checks passed (GC-u1…GC-u32)`);

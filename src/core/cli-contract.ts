@@ -177,7 +177,7 @@ export const CONFIG_COMMANDS: CommandEntry[] = [
   },
   {
     command: 'unikit-ai config set <key> <value> --project|--global',
-    description: 'Write one value into the project file or the global file (exactly one flag); a value that starts with `-` goes after `--` (`config set --project <key> -- -5`). The key must be declared — by the template, or by the `settings` of an installed extension (a key of an extension not installed here is written as a string, unchecked); the value is checked against its type (`true`/`false`, a number, one of an enum). The file changes in one place only: comments, alignment and every other value stay byte for byte. The project file must already exist (/unikit creates it); the global file and its folder are created on the first write.',
+    description: 'Write one value into the project file or the global file (exactly one flag); a value that starts with `-` goes after `--` (`config set --project <key> -- -5`). The key must be declared — by the template, or by the `settings` of an installed extension (a key of an extension not installed here is written unchecked, with the type its text has: `true`/`false`, a number, otherwise a string); the value is checked against its type (`true`/`false`, a number, one of an enum). The file changes in one place only: comments, alignment and every other value stay byte for byte. The project file must already exist (/unikit creates it); the global file and its folder are created on the first write.',
     flags: ['--project', '--global'],
     outputFormat: 'One line `Set <key> = <value> in <file>`.',
   },

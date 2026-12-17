@@ -57,9 +57,14 @@ export const CONFIG_JSON_FLAG_DESCRIPTION = 'Output as JSON';
 /** Column titles of `config list`. */
 export const CONFIG_LIST_COLUMNS = { key: 'KEY', project: 'PROJECT', global: 'GLOBAL', effective: 'EFFECTIVE' } as const;
 
+/** Read errors that mean "no such file": the file is absent, or a folder on its path is a file. Any other error is "unreadable". */
+export const CONFIG_MISSING_FILE_CODES: readonly string[] = ['ENOENT', 'ENOTDIR'];
+
 /** Every text of phases 5-6 (the rule of messages): strings and formatters. */
 export const CONFIG_MESSAGES = {
   layerIgnored: (file: string, error: string) => `${file} is not valid YAML (${error}) — this file is ignored`,
+  layerUnreadable: (file: string, reason: string) => `${file} cannot be read (${reason}) — this file is ignored`,
+  layerReadFailed: (file: string, reason: string) => `read ${file}: ${reason} — treated as unreadable, not as missing`,
   rootNotMapping: 'root is not a mapping',
   layers: (project: string, projectExists: boolean, global: string, globalExists: boolean) =>
     `layers: project=${project} (${projectExists ? 'exists' : 'missing'}) global=${global} (${globalExists ? 'exists' : 'missing'})`,
@@ -97,6 +102,7 @@ export const CONFIG_MESSAGES = {
   notAProject: 'not a UniKit project (no .unikit.json here)',
   noProjectFile: '.unikit/config.yaml does not exist — run /unikit in your agent first',
   brokenFile: (file: string, error: string) => `${file} is not valid YAML: ${error} — fix it by hand`,
+  unreadableFile: (file: string, reason: string) => `${file} cannot be read (${reason}) — nothing is written; check its permissions`,
   badValue: (key: string, error: string) => `${key}: ${error}`,
   set: (key: string, value: string, file: string) => `Set ${key} = ${value} in ${file}`,
   removed: (key: string, file: string) => `Removed ${key} from ${file}`,

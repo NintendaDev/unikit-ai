@@ -980,7 +980,7 @@ extensions:
       quality: draft
 ```
 
-Declare every key in the `settings` field of the manifest (see [Manifest Fields](#manifest-fields)). The declaration puts the key into `unikit-ai config list` and the `unikit-ai config edit` table, and `config set` checks a value against its type: `true`/`false` for `bool`, a number for `number`, one of the `values` for `enum`. The check applies where the extension is installed; a key of an extension that the project has not installed is written as a string.
+Declare every key in the `settings` field of the manifest (see [Manifest Fields](#manifest-fields)). The declaration puts the key into `unikit-ai config list` and the `unikit-ai config edit` table, and `config set` checks a value against its type: `true`/`false` for `bool`, a number for `number`, one of the `values` for `enum`. The check applies where the extension is installed; a key of an extension that the project has not installed is written unchecked, with the type its text has (`true`/`false`, a number, otherwise a string).
 
 Read a value from a skill or a script with the command, not by opening a file:
 

@@ -8,6 +8,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { spawnSync } from 'child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (rel) => import(pathToFileURL(path.join(ROOT, 'dist', rel)).href);
@@ -296,12 +297,64 @@ try {
     check('GC-30', 'the table is shown again with the change pending', seen.filter(question => question.name === 'confirm').length === 1);
   }
 
+  // GC-34: the file became unreadable while the table was open — the save is refused with "cannot be read",
+  // nothing is written over it, and the change stays pending (quitting asks before discarding it)
+  {
+    const outside = path.join(tmp, 'outside-gc34');
+    fs.mkdirSync(outside, { recursive: true });
+    const global = newGlobal('gc34', 'git:\n  branch_prefix: a/\n');
+    const file = path.join(global, 'config.yaml');
+    const seen = [];
+    const prompt = scripted([
+      ['row', 'git.branch_prefix'],
+      ['value', CONFIG_EDIT_CHOICES.enter],
+      ['input', () => { fs.rmSync(file); fs.mkdirSync(file); return 'feat/'; }],
+      ['row', CONFIG_EDIT_CHOICES.save],
+      ['row', CONFIG_EDIT_CHOICES.quit],
+      ['confirm', true],
+    ], seen);
+    const { result, out } = await quietly(() => runConfigEdit(outside, {}, deps(prompt, global)));
+    check('GC-34', 'exit 0 after the refused save', result === 0, String(result));
+    check('GC-34', 'the refusal says the file cannot be read', out.some(line => line.includes('cannot be read')), JSON.stringify(out.slice(-3)));
+    check('GC-34', 'nothing was written over it', fs.statSync(file).isDirectory());
+    check('GC-34', 'the change stayed pending', seen.filter(question => question.name === 'confirm').length === 1);
+  }
+
   // Both flags: exit 3, before any question
   {
     const project = newProject('flags');
     const seen = [];
     const { result } = await quietly(() => runConfigEdit(project, { project: true, global: true }, deps(scripted([], seen), newGlobal('flags'))));
     check('GC-15', 'both flags exit 3 without a question', result === 3 && seen.length === 0);
+  }
+
+  // GC-32: an unexpected error of config edit ends at the CLI boundary — its message and exit 1, never a stack
+  // trace (the contract's code-1 row). The case: a damaged package whose config template is gone. A copy of the
+  // package without the template (dist, package.json, node_modules linked) runs the real command in a child.
+  {
+    const pkg = path.join(tmp, 'damaged-package');
+    fs.cpSync(path.join(ROOT, 'dist'), path.join(pkg, 'dist'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(pkg, 'package.json'));
+    fs.mkdirSync(path.join(pkg, 'skills', 'unikit', 'references'), { recursive: true });
+    fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(pkg, 'node_modules'), 'junction');
+    const probe = path.join(tmp, 'gc32-probe.mjs');
+    fs.writeFileSync(probe, [
+      "import { pathToFileURL } from 'url';",
+      "Object.defineProperty(process.stdin, 'isTTY', { value: true });",
+      "Object.defineProperty(process.stdout, 'isTTY', { value: true });",
+      "const { configEditCommand } = await import(pathToFileURL(process.argv[2]).href);",
+      'await configEditCommand({ global: true });',
+      '',
+    ].join('\n'));
+    const cwd = fs.mkdtempSync(path.join(tmp, 'gc32-cwd-'));
+    const run = spawnSync(process.execPath, [probe, path.join(pkg, 'dist', 'cli', 'commands', 'config-edit.js')], {
+      cwd, encoding: 'utf8', input: '', timeout: 30000,
+      env: { ...process.env, UNIKIT_GLOBAL_DIR: path.join(tmp, 'gc32-global') },
+    });
+    const stderr = run.stderr ?? '';
+    check('GC-32', 'exit 1', run.status === 1, `status ${run.status}, stderr ${stderr.slice(0, 300)}`);
+    check('GC-32', 'the message names the template', stderr.includes('config template not readable'), stderr.slice(0, 300));
+    check('GC-32', 'no stack trace', !/^\s+at \S/m.test(stderr), stderr.slice(0, 300));
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
@@ -312,4 +365,4 @@ if (failures.length > 0) {
   console.log(`config-edit: ${failures.length} failed, ${passed} passed`);
   process.exit(1);
 }
-console.log(`config-edit: ${passed} checks passed (GC-15, GC-17…GC-20, GC-26…GC-30)`);
+console.log(`config-edit: ${passed} checks passed (GC-15, GC-17…GC-20, GC-26…GC-30, GC-32, GC-34)`);

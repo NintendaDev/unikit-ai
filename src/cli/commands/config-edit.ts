@@ -8,11 +8,11 @@
 import type inquirer from 'inquirer';
 import chalk from 'chalk';
 import { EXIT } from './rules.js';
-import { failWith, projectDirOf, PROJECT_CONFIG_DISPLAY, type ConfigLayerOptions } from './config.js';
+import { failWith, projectDirOf, PROJECT_CONFIG_DISPLAY, runAtBoundary, type ConfigLayerOptions } from './config.js';
 import { isPromptCancellation } from '../wizard/provider-rules.js';
 import { loadCatalog, parseCliValue, type CatalogEntry } from '../../core/config-layers/catalog.js';
 import {
-  getAtPath, readConfigLayer, readConfigLayers, reportIgnoredLayers, type ConfigLayer, type ConfigLayers,
+  getAtPath, readConfigLayer, readConfigLayers, reportIgnoredLayers, unusableLayerMessage, type ConfigLayer, type ConfigLayers,
 } from '../../core/config-layers/layers.js';
 import {
   buildEditRows, computeWidths, formatHeader, formatRowLabel, groupTitle, removalEffect,
@@ -146,7 +146,7 @@ async function editRow(session: Session, row: EditRow): Promise<void> {
 async function save(session: Session, rows: readonly EditRow[]): Promise<boolean> {
   const current = await readConfigLayer(session.layer.name, session.layer.path);
   if (current.exists && current.error !== null) {
-    console.error(chalk.red(CONFIG_MESSAGES.brokenFile(current.path, current.error)));
+    console.error(chalk.red(unusableLayerMessage(current)));
     return false;
   }
   if (session.target === 'project' && !current.exists) {
@@ -244,7 +244,7 @@ export async function runConfigEdit(cwd: string, options: ConfigEditOptions = {}
 
     const layer = chosen.target === 'project' ? layers.project as ConfigLayer : layers.global;
     if (layer.exists && layer.error !== null) {
-      return failWith(EXIT.VALIDATION_FAILED, CONFIG_MESSAGES.brokenFile(layer.path, layer.error)).code;
+      return failWith(EXIT.VALIDATION_FAILED, unusableLayerMessage(layer)).code;
     }
     const { entries } = await loadCatalog(projectDir);
     return await runTable({
@@ -264,7 +264,7 @@ export async function runConfigEdit(cwd: string, options: ConfigEditOptions = {}
   }
 }
 
+/** The command: the same CLI boundary as get / set / unset — an unexpected error is its message and exit 1, never a stack trace. */
 export async function configEditCommand(options: ConfigEditOptions = {}): Promise<void> {
-  const code = await runConfigEdit(process.cwd(), options);
-  if (code !== EXIT.SUCCESS) process.exit(code);
+  await runAtBoundary(async () => ({ code: await runConfigEdit(process.cwd(), options) }));
 }

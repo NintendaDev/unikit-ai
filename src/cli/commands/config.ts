@@ -16,7 +16,7 @@ import {
   type CatalogEntry, type ExtensionCatalog,
 } from '../../core/config-layers/catalog.js';
 import {
-  readConfigLayers, reportIgnoredLayers, resolveValue,
+  readConfigLayers, reportIgnoredLayers, resolveValue, unusableLayerMessage,
   type ConfigLayer, type ConfigLayerName, type ConfigSource,
 } from '../../core/config-layers/layers.js';
 import {
@@ -172,7 +172,7 @@ export async function resolveWriteTarget(
     return { ok: false, result: failWith(EXIT.NOT_FOUND, CONFIG_MESSAGES.noProjectFile) };
   }
   if (layer.exists && layer.error !== null) {
-    return { ok: false, result: failWith(EXIT.VALIDATION_FAILED, CONFIG_MESSAGES.brokenFile(layer.path, layer.error)) };
+    return { ok: false, result: failWith(EXIT.VALIDATION_FAILED, unusableLayerMessage(layer)) };
   }
   const display = target === 'project' ? PROJECT_CONFIG_DISPLAY : layer.path;
   return { ok: true, target: { layer, display } };
@@ -292,11 +292,12 @@ export async function runConfigUnset(
   const layers = await readConfigLayers(projectDir, env);
   const layer = layerChoice.target === 'project' ? layers.project as ConfigLayer : layers.global;
   const display = layerChoice.target === 'project' ? PROJECT_CONFIG_DISPLAY : layer.path;
+  // A file that exists but is broken or unreadable is refused before "not set": its keys are unknown.
+  if (layer.exists && layer.error !== null) return failWith(EXIT.VALIDATION_FAILED, unusableLayerMessage(layer));
   if (!layer.exists || layer.text === null) {
     console.log(CONFIG_MESSAGES.notSet(key, display));
     return { code: EXIT.SUCCESS };
   }
-  if (layer.error !== null) return failWith(EXIT.VALIDATION_FAILED, CONFIG_MESSAGES.brokenFile(layer.path, layer.error));
 
   let result: { text: string; removed: boolean };
   try {

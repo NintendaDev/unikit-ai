@@ -1,5 +1,5 @@
 #!/bin/bash
-# Smoke tests: `unikit-ai config get | list | set | unset` (DEC-011…DEC-024) — GC-1…GC-14, GC-16, GC-21…GC-25, GC-31.
+# Smoke tests: `unikit-ai config get | list | set | unset` (DEC-011…DEC-024) — GC-1…GC-14, GC-16, GC-21…GC-25, GC-31, GC-33, GC-35.
 #
 # Every case points UNIKIT_GLOBAL_DIR at a folder of its own under $TMPDIR, so the developer's
 # ~/.unikit never changes a result and no case sees another's global file. The project file is the
@@ -343,6 +343,49 @@ if MSYS=winsymlinks:nativestrict ln -s "$REAL31/config.yaml" "$G31/config.yaml" 
 else
     echo "  ✓ GC-31: SKIP (symbolic links cannot be created here)"
 fi
+
+# ─────────────────────────────────────────────
+# GC-33: a settings file that exists but cannot be read is never taken for a missing one — a write that
+# did would replace it with the header and one key. A folder at the file path fails the read on every
+# platform; on POSIX (not as root) a file without read permission is the real-world case.
+# ─────────────────────────────────────────────
+G33=$(global_dir gc33)
+mkdir -p "$G33/config.yaml"
+cli "$OUTSIDE" "$G33" config get language.ui --json
+assert_exit 0 "GC-33: a read over an unreadable global file"
+expect_eq "$(cat "$OUT")" '{"value":null,"source":"unset"}' "GC-33: the unreadable file contributes nothing"
+assert_has "$ERR" 'cannot be read' "GC-33: one WARN says the file cannot be read"
+cli "$OUTSIDE" "$G33" config set --global git.branch_prefix x
+assert_exit 5 "GC-33: set refuses an unreadable global file"
+assert_has "$ERR" 'cannot be read' "GC-33: the refusal says the file cannot be read"
+assert_has_not "$ERR" '    at ' "GC-33: no stack trace"
+cli "$OUTSIDE" "$G33" config unset --global git.branch_prefix
+assert_exit 5 "GC-33: unset refuses an unreadable global file instead of saying the key is not set"
+[[ -d "$G33/config.yaml" ]] || fail_with "GC-33: the folder at the file path is untouched"
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) G33_POSIX=0 ;;
+    *) G33_POSIX=1 ;;
+esac
+if [[ "$G33_POSIX" == 1 && "$(id -u)" != 0 ]]; then
+    G33B=$(global_dir gc33b)
+    mkdir -p "$G33B"
+    printf 'git:\n  branch_prefix: keep/\n' > "$G33B/config.yaml"
+    chmod 000 "$G33B/config.yaml"
+    cli "$OUTSIDE" "$G33B" config set --global git.branch_prefix x
+    chmod 600 "$G33B/config.yaml"
+    assert_exit 5 "GC-33: set refuses a global file without read permission"
+    assert_has "$G33B/config.yaml" 'branch_prefix: keep/' "GC-33: the file without read permission keeps its content"
+    echo "  ✓ GC-33: an unreadable settings file is warned about on read and refused on write (folder and permission cases)"
+else
+    echo "  ✓ GC-33: an unreadable settings file is warned about on read and refused on write (folder case; permission case: SKIP — no POSIX permissions here or running as root)"
+fi
+
+# GC-35: config list over an unreadable global file — exit 0, one WARN line, the table still printed
+cli "$OUTSIDE" "$G33" config list
+assert_exit 0 "GC-35: config list over an unreadable global file"
+expect_eq "$({ grep -c 'cannot be read' "$ERR" || true; })" "1" "GC-35: exactly one WARN line"
+assert_has "$OUT" 'language.ui' "GC-35: the keys are still listed"
+echo "  ✓ GC-35: config list over an unreadable global file warns once and lists the keys"
 
 echo ""
 echo "config smoke tests passed"

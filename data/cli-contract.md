@@ -151,7 +151,7 @@ Output: Text: columns KEY, PROJECT, GLOBAL, EFFECTIVE (`<value> (<source>)`, `�
 
 ### `unikit-ai config set <key> <value> --project|--global`
 
-Write one value into the project file or the global file (exactly one flag); a value that starts with `-` goes after `--` (`config set --project <key> -- -5`). The key must be declared — by the template, or by the `settings` of an installed extension (a key of an extension not installed here is written as a string, unchecked); the value is checked against its type (`true`/`false`, a number, one of an enum). The file changes in one place only: comments, alignment and every other value stay byte for byte. The project file must already exist (/unikit creates it); the global file and its folder are created on the first write.
+Write one value into the project file or the global file (exactly one flag); a value that starts with `-` goes after `--` (`config set --project <key> -- -5`). The key must be declared — by the template, or by the `settings` of an installed extension (a key of an extension not installed here is written unchecked, with the type its text has: `true`/`false`, a number, otherwise a string); the value is checked against its type (`true`/`false`, a number, one of an enum). The file changes in one place only: comments, alignment and every other value stay byte for byte. The project file must already exist (/unikit creates it); the global file and its folder are created on the first write.
 Flags: `--project`, `--global`
 Output: One line `Set <key> = <value> in <file>`.
 

@@ -6,7 +6,7 @@
 import fs from 'fs-extra';
 import YAML, { isMap } from 'yaml';
 import { logInfo, logWarn } from '../../utils/log.js';
-import { CONFIG_LOG_COMPONENT, CONFIG_MESSAGES } from '../constants-config.js';
+import { CONFIG_LOG_COMPONENT, CONFIG_MESSAGES, CONFIG_MISSING_FILE_CODES } from '../constants-config.js';
 import { globalConfigPath, projectConfigPath } from './paths.js';
 
 export type ConfigLayerName = 'project' | 'global';
@@ -20,8 +20,10 @@ export interface ConfigLayer {
   text: string | null;
   /** Null when the file is missing or invalid. */
   data: Record<string, unknown> | null;
-  /** First YAML error, or `root is not a mapping`. */
+  /** First YAML error, `root is not a mapping`, or — with `unreadable` — the reason the read failed. */
   error: string | null;
+  /** The file exists but could not be read (permissions, a folder at its path): never "missing", never written over. */
+  unreadable?: boolean;
 }
 
 export interface ConfigLayers {
@@ -46,8 +48,16 @@ export async function readConfigLayer(name: ConfigLayerName, filePath: string): 
   let text: string;
   try {
     text = await fs.readFile(filePath, 'utf8');
-  } catch {
-    return { name, path: filePath, exists: false, text: null, data: null, error: null };
+  } catch (readError) {
+    const code = (readError as NodeJS.ErrnoException).code;
+    if (code !== undefined && CONFIG_MISSING_FILE_CODES.includes(code)) {
+      return { name, path: filePath, exists: false, text: null, data: null, error: null };
+    }
+    // Only "no such file" is absent: a file that exists but cannot be read must never be taken for a
+    // missing one, or a write would replace it with the header and one key.
+    const reason = code ?? (readError instanceof Error ? readError.message : String(readError));
+    logInfo(CONFIG_LOG_COMPONENT, CONFIG_MESSAGES.layerReadFailed(filePath, reason));
+    return { name, path: filePath, exists: true, text: null, data: null, error: reason, unreadable: true };
   }
   const { data, error } = parseConfigText(text);
   return { name, path: filePath, exists: true, text, data, error };
@@ -122,7 +132,15 @@ function mergedData(layers: ConfigLayers): Record<string, unknown> | null {
 export function reportIgnoredLayers(layers: ConfigLayers): void {
   for (const layer of [layers.project, layers.global]) {
     if (layer?.exists && layer.error !== null) {
-      logWarn(CONFIG_LOG_COMPONENT, CONFIG_MESSAGES.layerIgnored(layer.path, layer.error));
+      logWarn(CONFIG_LOG_COMPONENT, layer.unreadable
+        ? CONFIG_MESSAGES.layerUnreadable(layer.path, layer.error)
+        : CONFIG_MESSAGES.layerIgnored(layer.path, layer.error));
     }
   }
+}
+
+/** Why a write into this layer is refused: a file that is not valid YAML, or one that cannot be read. */
+export function unusableLayerMessage(layer: ConfigLayer): string {
+  const error = layer.error ?? '';
+  return layer.unreadable ? CONFIG_MESSAGES.unreadableFile(layer.path, error) : CONFIG_MESSAGES.brokenFile(layer.path, error);
 }
