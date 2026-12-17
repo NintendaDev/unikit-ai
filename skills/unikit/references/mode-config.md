@@ -50,7 +50,8 @@ already exists, so the value is on disk and no question is needed.
    list stops matching the list the moment the template grows, and nothing detects it.
 
 Also collect the reverse direction: leaf keys present in the project file but absent from the
-template. They belong to bucket 5.
+template. They belong to bucket 5 — except the keys under the top-level `extensions` section,
+which are not collected at all.
 
 ## Phase B — Classify
 
@@ -85,6 +86,8 @@ Assign every paired key to exactly one bucket. Write nothing and ask nothing in 
    the symptom, the over-broad rule was the defect.
 5. **Present in the project, absent from the template** → report it, **never delete it**. This
    is an expected outcome, not a fault: it is usually a key the user added deliberately.
+   Keys under the top-level `extensions` section are settings of installed extensions,
+   declared in their manifests: they are neither reported nor touched.
 6. **`language.rules` and `language.technical_terms`** → do not touch at all. The template is
    explicit — "SKILLS NEVER TOUCH THIS KEY… never write to it, never prompt for it". Both are
    excluded from every other bucket: not appended, not asked about, not reported as drift.

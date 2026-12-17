@@ -3,7 +3,7 @@ import chalk from 'chalk';
 import { getAgentChoices, getAgentConfig } from '../../core/agents.js';
 import { getEngineChoices, getAllEngineIds, getEngineConfig } from '../../core/engines.js';
 import { describeSharedSkillsDir } from '../../core/agent-skills-dir.js';
-import { discoverMcpServers, type BridgeKind } from '../../core/mcp.js';
+import { discoverMcpServers, type BridgeKind, type DiscoveredServers } from '../../core/mcp.js';
 import { detectBridge, type DetectContext } from '../../core/bridges/detect.js';
 import { getAvailableSkills } from '../../core/installer/skills.js';
 import { groupSkills, findUngrouped, resolveSkillDefaults } from '../../core/skill-groups.js';
@@ -145,6 +145,65 @@ export function isBridgePreselected(fileId: string, existingBridges: string[] | 
   return existingBridges ? existingBridges.includes(fileId) : defaults.has(fileId);
 }
 
+export interface EngineBridgeQuestion {
+  engineId: string;
+  /** Catalog of `engineId` (universal servers and bridges); only the bridges are asked about. */
+  discoveredServers: DiscoveredServers;
+  /** `null` = fresh (package defaults); an array = the bridges to pre-check. */
+  existingBridges: string[] | null;
+  /** For detectBridge. */
+  projectDir: string;
+}
+
+/**
+ * Ask which bridges of the engine to select (the `init` wizard and `unikit-ai engine set`); returns
+ * file ids in the order the prompt returned them. A catalog without bridges asks nothing and returns [].
+ */
+export async function askEngineBridges(question: EngineBridgeQuestion, prompt: typeof inquirer.prompt): Promise<string[]> {
+  const { engineId, discoveredServers, existingBridges, projectDir } = question;
+  const bridges: McpChoiceEntry[] = [];
+  for (const [fileId, server] of discoveredServers) {
+    if (!server.isEngine) continue;
+    bridges.push({
+      fileId,
+      fullName: server.fullName,
+      isEngine: true,
+      kind: server.kind,
+      ...(server.order === undefined ? {} : { order: server.order }),
+      ...(server.preselect === undefined ? {} : { preselect: server.preselect }),
+    });
+  }
+  if (bridges.length === 0) return [];
+
+  // Detection only reads PATH and the version file of the project; it runs nothing (REQ-5).
+  const context: DetectContext = { projectDir, env: process.env, platform: process.platform };
+  const detected = new Set<string>();
+  for (const bridge of bridges) {
+    const server = discoveredServers.get(bridge.fileId);
+    if (server && await detectBridge(server, context)) detected.add(bridge.fileId);
+  }
+  logInfo('wizard:mcp', `detected: ${[...detected].join(', ') || '(none)'}`);
+
+  const defaults = defaultBridgeIds(bridges);
+  logInfo('wizard:mcp', `bridges checked by default: ${[...defaults].join(', ') || '(none)'}`);
+  const { selected } = await prompt([
+    {
+      type: 'checkbox',
+      name: 'selected',
+      // The label is the ENGINE's display name, assigned rather than derived: `engine` is the id
+      // the user just picked, the one name in play they already know. The package folder
+      // ("engine-bridges/unity") is a layout detail and stays out of the prompt.
+      message: `Engine bridges for "${getEngineConfig(engineId).displayName}" (pick any number; the order is kept in .unikit/bridges.yaml):`,
+      choices: sortMcpChoices(bridges).map(entry => ({
+        name: detected.has(entry.fileId) ? `${entry.fullName}${DETECTED_LABEL_SUFFIX}` : entry.fullName,
+        value: entry.fileId,
+        checked: isBridgePreselected(entry.fileId, existingBridges, defaults),
+      })),
+    },
+  ]);
+  return selected as string[];
+}
+
 function isCustomRegistry(stored: string | null | undefined): boolean {
   if (!stored) return false;
   const trimmed = stored.trim();
@@ -263,9 +322,9 @@ export async function runWizard(
 
   // Step 2: Select engine (list - mandatory, exactly one)
   // Reuse the engine already stored in .unikit.json when it is valid -- only
-  // fresh inits or unknown ids trigger an interactive prompt. Changing the
-  // engine retroactively is unsafe (rules/mcp/subagents/engine-templates are
-  // engine-scoped), so the escape hatch is deleting .unikit.json.
+  // fresh inits or unknown ids trigger an interactive prompt. Changing the engine
+  // of an existing project is `unikit-ai engine set <id>`; the wizard keeps the
+  // stored engine.
   const engineResolution = resolveExistingEngine(existingEngine);
   let engine: string;
 
@@ -394,34 +453,10 @@ export async function runWizard(
 
     // Engine bridges: checkbox; a fresh install checks the first bridge of the package order.
     if (bridges.length > 0) {
-      // Detection only reads PATH and the version file of the project; it runs nothing (REQ-5).
-      const context: DetectContext = { projectDir: process.cwd(), env: process.env, platform: process.platform };
-      const detected = new Set<string>();
-      for (const bridge of bridges) {
-        const server = discoveredServers.get(bridge.fileId);
-        if (server && await detectBridge(server, context)) detected.add(bridge.fileId);
-      }
-      logInfo('wizard:mcp', `detected: ${[...detected].join(', ') || '(none)'}`);
-
-      const defaults = defaultBridgeIds(bridges);
-      logInfo('wizard:mcp', `bridges checked by default: ${[...defaults].join(', ') || '(none)'}`);
-      const { selected } = await inquirer.prompt([
-        {
-          type: 'checkbox',
-          name: 'selected',
-          // The label is the ENGINE's display name, assigned rather than derived: `engine` is the id
-          // the user just picked, the one name in play they already know. The package folder
-          // ("engine-bridges/unity") is a layout detail and stays out of the prompt.
-          message: `Engine bridges for "${getEngineConfig(engine).displayName}" (pick any number; the order is kept in .unikit/bridges.yaml):`,
-          choices: sortMcpChoices(bridges).map(entry => ({
-            name: detected.has(entry.fileId) ? `${entry.fullName}${DETECTED_LABEL_SUFFIX}` : entry.fullName,
-            value: entry.fileId,
-            checked: isBridgePreselected(entry.fileId, existingSelection?.bridges ?? null, defaults),
-          })),
-        },
-      ]);
-
-      engineBridges.push(...(selected as string[]));
+      engineBridges.push(...await askEngineBridges(
+        { engineId: engine, discoveredServers, existingBridges: existingSelection?.bridges ?? null, projectDir: process.cwd() },
+        inquirer.prompt,
+      ));
     }
   }
 

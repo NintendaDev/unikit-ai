@@ -1,6 +1,6 @@
 import path from 'path';
 import {
-  copyDirectory, removeDirectory, fileExists, readJsonFile,
+  copyDirectory, removeDirectory, fileExists, readJsonFile, getSkillsDir,
 } from '../utils/fs.js';
 import type { UniKitConfig, ExtensionRecord, AgentInstallation } from './config.js';
 import { getAgentConfig } from './agents.js';
@@ -8,14 +8,17 @@ import {
   type ResolvedExtension, type ExtensionManifest,
   commitExtensionInstall, removeExtensionFiles, getExtensionDir,
   loadExtensionManifest, buildExtensionRecord, checkReplacementConflicts,
-  findExtensionRecord,
+  findExtensionRecord, validateNewExtensionName,
 } from './extensions.js';
 import {
   listExtensionItems, filterManifest, priorSelectionOf, decideSelection, normalizeToItems,
   type ExtensionSelection,
 } from './extension-selection.js';
 import { findDanglingPreloads, formatDanglingPreload } from './extension-selection-describe.js';
-import { EXTENSION_LOG_COMPONENT } from './constants.js';
+import { EXTENSION_LOG_COMPONENT, SKILL_FILE } from './constants.js';
+import { EXTENSION_PACKAGE_MESSAGES } from './constants-extension-package.js';
+import { runAcceptanceChecks } from './extension-acceptance.js';
+import { collectExtensionPackage } from './extension-package.js';
 import { installSkillWithTransformer } from './installer/skills.js';
 import {
   installExtensionSkills, removeExtensionSkills,
@@ -96,10 +99,13 @@ async function installExtensionFilesForAgent(
 
     for (const [skillPath, baseName] of Object.entries(manifest.replaces)) {
       const sourceDir = path.join(extensionDir, skillPath);
+      // The replacement gets the engine files of the base skill for the paths it did not bring (DEC-005).
+      const baseSourceDir = path.join(getSkillsDir(), baseName);
+      const engineFallbackDir = await fileExists(path.join(baseSourceDir, SKILL_FILE)) ? baseSourceDir : undefined;
       try {
         await installSkillWithTransformer(
           sourceDir, baseName, projectDir, agent.skillsDir,
-          agent.id, agentConfig, engineId, mcpBridgeCode,
+          agent.id, agentConfig, engineId, mcpBridgeCode, { engineFallbackDir },
         );
       } catch (error) {
         console.warn(`Warning: Could not install replacement skill "${baseName}": ${error}`);
@@ -251,6 +257,27 @@ export function removePreviousExtensionState(
 
 // --- Commit resolved extension (full flow) ---
 
+/** Names already warned about in this process (DEC-024): one line per name, however many commits. */
+const dottedNamesWarned = new Set<string>();
+
+/** An installed extension whose name has a dot keeps working; each rewrite of its copy says so once. */
+function warnDottedName(name: string): void {
+  if (!name.includes('.') || dottedNamesWarned.has(name)) return;
+  dottedNamesWarned.add(name);
+  logWarn(EXTENSION_LOG_COMPONENT, EXTENSION_PACKAGE_MESSAGES.nameDotWarn(name));
+}
+
+/** The acceptance checks over the fresh copy: one WARN per finding, never a stopped install. */
+async function reportAcceptance(extensionDir: string, manifest: ExtensionManifest, copied: readonly string[]): Promise<void> {
+  try {
+    for (const finding of await runAcceptanceChecks(extensionDir, manifest, copied)) {
+      logWarn(EXTENSION_LOG_COMPONENT, EXTENSION_PACKAGE_MESSAGES.withName(manifest.name, finding.message));
+    }
+  } catch (error) {
+    logWarn(EXTENSION_LOG_COMPONENT, EXTENSION_PACKAGE_MESSAGES.checksFailed(manifest.name, error instanceof Error ? error.message : String(error)));
+  }
+}
+
 /**
  * Installs a resolved extension for every agent and returns its record.
  *
@@ -267,9 +294,15 @@ export async function commitResolvedExtension(
 ): Promise<ExtensionRecord> {
   const manifest = resolved.manifest;
   const existingExtensions = config.extensions ?? [];
+  warnDottedName(manifest.name);
 
   // What was installed before, read before anything is changed (reads the disk only).
   const previousRecord = findExtensionRecord(existingExtensions, manifest.name);
+  // A name not installed yet is a NEW extension on every path — `extension add` and a refresh alike (DEC-023).
+  if (!previousRecord) {
+    const nameError = validateNewExtensionName(manifest.name);
+    if (nameError) throw new Error(nameError);
+  }
   const existingDir = getExtensionDir(projectDir, manifest.name);
   const hasExisting = await fileExists(existingDir);
   const previousManifest = hasExisting ? await loadExtensionManifest(existingDir) : null;
@@ -311,6 +344,10 @@ export async function commitResolvedExtension(
     }
   }
 
+  // What will be copied (ADR-0003): a `files` entry that matches nothing refuses the extension here,
+  // before any disk mutation — the installed skills of the previous version stay.
+  const pkg = await collectExtensionPackage(resolved);
+
   // Backup existing extension if upgrading
   const backupDir = existingDir + '.backup';
 
@@ -329,11 +366,12 @@ export async function commitResolvedExtension(
     // Remove previous config state
     removePreviousExtensionState(config, manifest.name);
 
-    // Commit extension files to storage
-    await commitExtensionInstall(projectDir, resolved);
+    // Commit extension files to storage, then check the copy (full manifest, not the selection)
+    await commitExtensionInstall(projectDir, resolved, pkg);
+    const extensionDir = getExtensionDir(projectDir, manifest.name);
+    await reportAcceptance(extensionDir, manifest, pkg.files);
 
     // Install assets for all agents: only the enabled items
-    const extensionDir = getExtensionDir(projectDir, manifest.name);
     await installExtensionAssetsForAllAgents(
       projectDir, config, enabledManifest, extensionDir,
     );

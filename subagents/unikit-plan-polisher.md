@@ -24,9 +24,11 @@ Purpose:
 - run at most one refinement pass, then return results to the caller
 - the caller (unikit-plan-coordinator) decides whether to launch another polisher for further iterations
 
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
+
 ## Language
 
-**Always return results to the coordinator in English.** The plan manifest (`.unikit/code/plans/<folder>/PLAN.md`) is written in the project language from `.unikit/config.yaml` (`language.artifacts`). But the structured output summary returned to the coordinator is always English.
+**Always return results to the coordinator in English.** The plan manifest (`.unikit/code/plans/<folder>/PLAN.md`) is written in the project language (`language.artifacts`, **Config reads.**). But the structured output summary returned to the coordinator is always English.
 
 ## Rules
 

@@ -2397,6 +2397,26 @@ fi
 echo "  ✓ user-questions.md: update installs + refreshes from data/ (update.ts wiring)"
 
 # ─────────────────────────────────────────────
+# Test 30cfr: config-read.md is delivered on update — same shape as 30u: DEVPRIN_DIR ran `update` with no
+# prior `init`, so the file existing proves update.ts calls the installer; tamper-refresh confirms the flat
+# rewrite from data/ (byte-equal). init.ts is SA-1's job.
+# ─────────────────────────────────────────────
+CONFIG_READ="$DEVPRIN_DIR/.unikit/system/config-read.md"
+assert_exists "$CONFIG_READ" "config-read.md must be installed on update (system asset, update.ts wiring)"
+
+echo "tampered" > "$CONFIG_READ"
+
+DEVPRIN_OUT_CFR="$TMPDIR/update-config-read.log"
+(cd "$DEVPRIN_DIR" && node "$ROOT_DIR/dist/cli/index.js" update > "$DEVPRIN_OUT_CFR" 2>&1)
+
+if ! cmp -s "$CONFIG_READ" "$ROOT_DIR/data/config-read.md"; then
+    echo "Assertion failed: update did NOT refresh config-read.md from data/ (not byte-equal to the source)"
+    exit 1
+fi
+
+echo "  ✓ config-read.md: update installs + refreshes from data/ (update.ts wiring)"
+
+# ─────────────────────────────────────────────
 # Test 31: `update --install-new` installs newly added package skills
 # non-interactively AND bootstraps the rules of a module whose first skill just
 # arrived (closes the gap: opting into game-design skills delivers gd rules).
@@ -3548,5 +3568,11 @@ assert_exists "$BRULE_BIO" "bridge rule: explicit installation restores the miss
 assert_not_contains "$BRULE_BIO" 'A line the user added' "bridge rule: ...from the registry, not from the edited copy"
 echo "  ✓ bridge rule: consent required, references delivered, settled unchanged, edited kept, obsolete removed, restoration explicit"
 
+# REQ-011: init / update never create the global settings folder (UNIKIT_GLOBAL_DIR, test-fixtures.sh).
+if [[ -e "$UNIKIT_GLOBAL_DIR" ]]; then
+  echo "Assertion failed: the global settings folder was created by the CLI: $UNIKIT_GLOBAL_DIR"
+  exit 1
+fi
+echo "  ✓ global settings folder: not created by any run of this script"
 echo ""
 echo "update smoke tests passed"

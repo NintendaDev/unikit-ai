@@ -338,7 +338,6 @@ export const SUBAGENT_ROLES_FILE = 'subagent-roles.md';
 /** How a skill asks the user a question and waits for the answer; rationale on `installUserQuestionsContract`. */
 export const USER_QUESTIONS_FILE = 'user-questions.md';
 export const MODULES_YML_FILE = 'modules.yml';
-export const ENGINE_RULES_FILE = 'ENGINE_RULES.md';
 
 // --- RULES_INDEX template markers ---
 

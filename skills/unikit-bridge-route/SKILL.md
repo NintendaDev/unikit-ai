@@ -18,6 +18,8 @@ allowed-tools:
   - Glob
   - Grep
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: false
 user-invocable: true
 metadata:
@@ -33,6 +35,8 @@ Keeps `.unikit/bridge-routing.md`: the rows that tell the agents, case by case, 
 **This skill makes zero calls to any bridge.** It writes only `.unikit/bridge-routing.md` and, when asked to move a bridge, the `order:` list of `.unikit/bridges.yaml`. It runs no command, invokes no skill and starts no subagent.
 
 **This skill writes rows; it does not interpret them.** How an agent picks the row for a step, and what `only`, `first` and `never` do, is `.unikit/system/dev-principles.md` -> **D3**. The row format is `{{skills_dir}}/{{self_name}}/references/format.md`; read it before the first write.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -89,5 +93,5 @@ Print `INFO [bridge-route] <added|changed|removed> area=<area> when="<when>" rul
 
 ## Limits
 
-- Never touches `.unikit/memory/`, `.unikit/system/` or `.unikit/config.yaml`.
+- Never writes into `.unikit/memory/`, `.unikit/system/` or the project settings.
 - `when` is not checked. An `area` outside the words of Bootstrap step 4 is written, with one remark to the user that agents read it as a hint.

@@ -24,6 +24,8 @@ allowed-tools:
   - Bash(rm *)
   - Bash(curl *)
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: false
 user-invocable: true
 metadata:
@@ -35,6 +37,8 @@ metadata:
 # References — your own reference material for the agents
 
 Documents, folders and links that the agents of this project should be able to look up, kept as they are and listed in one index. This skill is for **your** sources only; it never touches a `.unikit/references/bridges/` folder left by an earlier build.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 

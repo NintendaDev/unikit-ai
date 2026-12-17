@@ -212,7 +212,7 @@ Both lines must read as **prose** a future LLM can match against a design task.
   `genre-roguelike.md`)
 - Location: `.unikit/memory/gamedesign/library/` for studio custom/genre rules,
   `.unikit/memory/gamedesign/core/` for canonical overrides
-- Language: follow `language.rules` from `.unikit/config.yaml` (default: `en`).
+- Language: follow `language.rules` (**Config reads.**; default: `en`).
   The registry-shipped core rules are authored in English. Frontmatter keys, rule
   ids, canonical English term names (the names in GD-IDS `terms`), framework names,
   and formulas always stay in English regardless of `language.rules` — this is a

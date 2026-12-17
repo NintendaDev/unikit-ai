@@ -69,6 +69,9 @@ child_start skillgroups bash "$SCRIPT_DIR/test-skill-groups.sh"
 child_start helpskill   bash "$SCRIPT_DIR/test-help-skill.sh"
 child_start grepshim    bash "$SCRIPT_DIR/test-grep-shim.sh"
 child_start treehash    node "$SCRIPT_DIR/test-tree-hash.mjs"
+child_start engineset   bash "$SCRIPT_DIR/test-engine-set.sh"
+child_start extpkg      bash "$SCRIPT_DIR/test-extension-package.sh"
+child_start configcli   bash "$SCRIPT_DIR/test-config-cli.sh"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -381,68 +384,40 @@ else
 fi
 
 # ─────────────────────────────────────────────
-# Part 4: Validate engine templates
+# Part 4: Validate the engine files of the five base skills
+# Each lives at skills/<skill>/engines/<engine id>/references/ENGINE_RULES.md and is laid over the
+# installed skill as references/ENGINE_RULES.md (ADR-0001).
 # ─────────────────────────────────────────────
-echo -e "\n${BOLD}=== Validate engine templates ===${NC}\n"
+echo -e "\n${BOLD}=== Validate base skill engine files ===${NC}\n"
 
-TEMPLATES_DIR="$ROOT_DIR/data/engine-templates/skills"
+engine_rules_path() {   # <skill> <engine id>
+    echo "$ROOT_DIR/skills/$1/engines/$2/references/ENGINE_RULES.md"
+}
 
-# Check unikit templates
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "GODOT_NET_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit/$tpl"
-    if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit/$tpl"
-    else
-        fail "engine-templates/skills/unikit/$tpl — missing or empty"
-    fi
+for er_skill in unikit unikit-architecture unikit-verify unikit-plan; do
+    for er_engine in unity godot godot-net unreal-engine-5; do
+        tpl_path="$(engine_rules_path "$er_skill" "$er_engine")"
+        if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
+            pass "skills/$er_skill/engines/$er_engine/references/ENGINE_RULES.md"
+        else
+            fail "skills/$er_skill/engines/$er_engine/references/ENGINE_RULES.md — missing or empty"
+        fi
+    done
 done
 
-# Check unikit-architecture templates
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "GODOT_NET_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit-architecture/$tpl"
+# unikit-docs has no godot-net file: godot-net inherits from godot via ENGINE_REGISTRY parent.
+for er_engine in unity godot unreal-engine-5; do
+    tpl_path="$(engine_rules_path unikit-docs "$er_engine")"
     if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit-architecture/$tpl"
+        pass "skills/unikit-docs/engines/$er_engine/references/ENGINE_RULES.md"
     else
-        fail "engine-templates/skills/unikit-architecture/$tpl — missing or empty"
-    fi
-done
-
-# Check unikit-docs templates
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit-docs/$tpl"
-    if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit-docs/$tpl"
-    else
-        fail "engine-templates/skills/unikit-docs/$tpl — missing or empty"
-    fi
-done
-
-# Check unikit-verify templates
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "GODOT_NET_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit-verify/$tpl"
-    if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit-verify/$tpl"
-    else
-        fail "engine-templates/skills/unikit-verify/$tpl — missing or empty"
-    fi
-done
-
-# Check unikit-plan templates
-# All four engines carry a planning vocabulary. unikit-docs above is the only
-# 3-of-4 list left, and deliberately so: engines.ts sends godot-net to the shared
-# GODOT_RULES.md for docs, so no GODOT_NET_RULES.md exists for that skill.
-for tpl in "UNITY_RULES.md" "GODOT_RULES.md" "GODOT_NET_RULES.md" "UNREAL_ENGINE_5_RULES.md"; do
-    tpl_path="$TEMPLATES_DIR/unikit-plan/$tpl"
-    if [[ -f "$tpl_path" && -s "$tpl_path" ]]; then
-        pass "engine-templates/skills/unikit-plan/$tpl"
-    else
-        fail "engine-templates/skills/unikit-plan/$tpl — missing or empty"
+        fail "skills/unikit-docs/engines/$er_engine/references/ENGINE_RULES.md — missing or empty"
     fi
 done
 
 # ─────────────────────────────────────────────
 # Part 4a2: Validate `<!-- unikit-additional-sections -->` tags are balanced
-# Engine templates in data/engine-templates/skills/unikit/ MAY declare an
+# The engine files of skills/unikit/ (engines/<id>/references/ENGINE_RULES.md) MAY declare an
 # optional block of Stack Selection subsections wrapped in
 # `<!-- unikit-additional-sections -->` ... `<!-- /unikit-additional-sections -->`
 # HTML comments. The /unikit SKILL.md step 8 scans for that exact pair —
@@ -450,9 +425,9 @@ done
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}=== Validate unikit-additional-sections tag balance ===${NC}\n"
 
-for tpl_path in "$TEMPLATES_DIR/unikit"/*.md; do
+for tpl_path in "$ROOT_DIR"/skills/unikit/engines/*/references/ENGINE_RULES.md; do
     [[ -f "$tpl_path" ]] || continue
-    tpl_name=$(basename "$tpl_path")
+    tpl_name=$(basename "$(dirname "$(dirname "$tpl_path")")")
     # grep -c outputs the count on stdout AND exits 1 when count is 0,
     # so `|| true` only swallows the exit code while still capturing "0".
     OPEN_COUNT=$(grep -c '<!-- unikit-additional-sections -->' "$tpl_path" 2>/dev/null || true)
@@ -4474,7 +4449,7 @@ fi
 # (PL-2) Zero occurrences of the pre-merge file names anywhere in the delivered
 # surfaces. This is the guard RISK-007 says the suite never had: before it, a
 # half-applied rename left 17 files broken silently and nothing turned red.
-# Scope is skills/**, subagents/* and data/** (UNITY_RULES.md lives there). docs/**
+# Scope is skills/** (the engine files of the base skills live there), subagents/* and data/**. docs/**
 # is deliberately OUT of scope — the documentation is rewritten by tasks 15-16, and a
 # second guard over it would be a second owner of one fact; those tasks carry an
 # explicit grep in their acceptance criteria instead.
@@ -6508,15 +6483,15 @@ fi
 # exactly the name drift the CK-* block removed. New vars only where none exists.
 ED_MODE_FULL="$ROOT_DIR/skills/unikit-plan/references/mode-full.md"
 ED_MODE_FAST="$ROOT_DIR/skills/unikit-plan/references/mode-fast.md"
-ED_PLAN_TPL="$ROOT_DIR/data/engine-templates/skills/unikit-plan/UNITY_RULES.md"
+ED_PLAN_TPL="$ROOT_DIR/skills/unikit-plan/engines/unity/references/ENGINE_RULES.md"
 # The four-engine list is a SECOND variable, not a widened ED_PLAN_TPL: ED-15 reads the
 # scalar and is Unity-only by design (see its block), so turning this name into an array
 # would take it down under `set -u`.
 ED_PLAN_TPLS=(
-    "$ROOT_DIR/data/engine-templates/skills/unikit-plan/UNITY_RULES.md"
-    "$ROOT_DIR/data/engine-templates/skills/unikit-plan/GODOT_RULES.md"
-    "$ROOT_DIR/data/engine-templates/skills/unikit-plan/GODOT_NET_RULES.md"
-    "$ROOT_DIR/data/engine-templates/skills/unikit-plan/UNREAL_ENGINE_5_RULES.md"
+    "$ROOT_DIR/skills/unikit-plan/engines/unity/references/ENGINE_RULES.md"
+    "$ROOT_DIR/skills/unikit-plan/engines/godot/references/ENGINE_RULES.md"
+    "$ROOT_DIR/skills/unikit-plan/engines/godot-net/references/ENGINE_RULES.md"
+    "$ROOT_DIR/skills/unikit-plan/engines/unreal-engine-5/references/ENGINE_RULES.md"
 )
 ED_IMPLEMENT_WORKER="$ROOT_DIR/subagents/unikit-implement-worker.md"
 
@@ -6662,7 +6637,8 @@ ED8_STUB_BANNER='pending real-project validation'
 ED8_AFFORDANCE='Affordance the editor must offer'
 ED8_WHY=""
 for ed8_tpl in "${ED_PLAN_TPLS[@]}"; do
-    ed8_name="$(basename "$ed8_tpl")"
+    # The engine id of skills/unikit-plan/engines/<id>/references/ENGINE_RULES.md.
+    ed8_name="$(basename "$(dirname "$(dirname "$ed8_tpl")")")"
     if [[ ! -f "$ed8_tpl" || ! -s "$ed8_tpl" ]]; then
         ED8_WHY+=" $ed8_name:missing-or-empty"
         continue
@@ -6671,7 +6647,7 @@ for ed8_tpl in "${ED_PLAN_TPLS[@]}"; do
         grep -qF "$marker" "$ed8_tpl" || ED8_WHY+=" $ed8_name:missing:$marker"
     done
     grep -qF "$ED8_AFFORDANCE" "$ed8_tpl" || ED8_WHY+=" $ed8_name:no-affordance-column"
-    if [[ "$ed8_name" == "UNITY_RULES.md" ]]; then
+    if [[ "$ed8_name" == "unity" ]]; then
         grep -qF "$ED8_STUB_BANNER" "$ed8_tpl" && ED8_WHY+=" $ed8_name:§4-replaced-by-stub"
     else
         grep -qF "$ED8_STUB_BANNER" "$ed8_tpl" || ED8_WHY+=" $ed8_name:no-stub-banner"
@@ -6945,7 +6921,7 @@ fi
 if [[ -z "$ED15_WHY" ]]; then
     pass "ED-15 both new §4 rules present; intro / body / closing counters coherent ($ED15_COUNT rules)"
 else
-    fail "ED-15 §4 drift in UNITY_RULES.md:$ED15_WHY"
+    fail "ED-15 §4 drift in the unity ENGINE_RULES.md of unikit-plan:$ED15_WHY"
 fi
 
 # (ED-16) The `## Editor Target Checks` contract. One node pass (the ED-14 precedent —
@@ -6982,7 +6958,7 @@ fi
 ED16_RESULT=$(node -e '
   const fs=require("fs"), path=require("path");
   const planDir=process.argv[1], verifyDir=process.argv[2];
-  const TPLS=["UNITY_RULES.md","GODOT_RULES.md","GODOT_NET_RULES.md","UNREAL_ENGINE_5_RULES.md"];
+  const TPLS=["unity","godot","godot-net","unreal-engine-5"];
   const KINDS=new Set(["scene","ui","vfx","anim","asset","settings"]);
   const SECTION="## Editor Target Checks";
   const PLAN_S1="## §1 ";
@@ -7011,8 +6987,8 @@ ED16_RESULT=$(node -e '
   };
 
   for (const tpl of TPLS) {
-    const engine=tpl.replace(/_RULES\.md$/,"");
-    const vPath=path.join(verifyDir,tpl), pPath=path.join(planDir,tpl);
+    const engine=tpl;
+    const vPath=path.join(verifyDir,tpl,"references","ENGINE_RULES.md"), pPath=path.join(planDir,tpl,"references","ENGINE_RULES.md");
     if (!fs.existsSync(vPath)) { why.push("missing-file:verify/"+tpl); continue; }
     if (!fs.existsSync(pPath)) { why.push("missing-file:plan/"+tpl); continue; }
     const vText=fs.readFileSync(vPath,"utf8"), pText=fs.readFileSync(pPath,"utf8");
@@ -7036,8 +7012,8 @@ ED16_RESULT=$(node -e '
   }
   if (sections!==4) why.push("sections:"+sections+"/4");
   console.log(why.length ? why.join(" ") : "ok");
-' "$ROOT_DIR/data/engine-templates/skills/unikit-plan" \
-  "$ROOT_DIR/data/engine-templates/skills/unikit-verify" 2>/dev/null || echo "node-error")
+' "$ROOT_DIR/skills/unikit-plan/engines" \
+  "$ROOT_DIR/skills/unikit-verify/engines" 2>/dev/null || echo "node-error")
 
 if [[ "$ED16_RESULT" == "ok" ]]; then
     pass "ED-16 Editor Target Checks in all 4 verify templates: no pre-lifted gate, ⏸️ MANUAL negation stated, A2 + engine-bridges anchors, kind sets match their plan template"
@@ -8758,15 +8734,25 @@ else
     echo "$NN2_HITS" | head -5
 fi
 
-# (NN-3) Layer C. The allowlist above is spent almost entirely here: engine templates are
-# the one shipped surface where snake_case is legitimate, because GDScript and the Unity
-# serialized formats use it. Part 7c scans the source `skills/` tree and never reaches
-# `data/engine-templates/` (a template lands in `references/` only at install time), and
-# engine stop-words are ALLOWED in an engine template anyway, so before this guard nothing
-# looked at layer C at all — which is how seven tool names accumulated in one table there.
-NN3_HITS="$(nn_scan "$ROOT_DIR/data/engine-templates")"
-if [[ -z "$NN3_HITS" ]]; then
-    pass "NN-3 engine templates carry no un-allowlisted lower-snake token (no tool names)"
+# (NN-3) Layer C. The allowlist above is spent almost entirely here: the engine files of the
+# skills (`skills/*/engines/<id>/`) are the one shipped surface where snake_case is legitimate,
+# because GDScript and the Unity serialized formats use it. Engine stop-words are ALLOWED in an
+# engine file, so before this guard nothing looked at layer C at all — which is how seven tool
+# names accumulated in one table there.
+NN3_DIRS=()
+for nn3_dir in "$ROOT_DIR"/skills/*/engines; do
+    [[ -d "$nn3_dir" ]] && NN3_DIRS+=("$nn3_dir")
+done
+NN3_FILES=0
+[[ ${#NN3_DIRS[@]} -gt 0 ]] && NN3_FILES=$(find "${NN3_DIRS[@]}" -type f -name '*.md' | wc -l | tr -d ' ')
+NN3_HITS=""
+for nn3_dir in "${NN3_DIRS[@]}"; do
+    NN3_HITS+="$(nn_scan "$nn3_dir")"
+done
+if [[ "$NN3_FILES" -eq 0 ]]; then
+    fail "NN-3 no skills/*/engines/**/*.md found — the guard has no object left"
+elif [[ -z "$NN3_HITS" ]]; then
+    pass "NN-3 engine files carry no un-allowlisted lower-snake token (no tool names; $NN3_FILES file(s) scanned)"
 else
     fail "NN-3 engine template names a tool (or a new API token needs an allowlist entry):"
     echo "$NN3_HITS" | head -5
@@ -8848,9 +8834,9 @@ fi
 #        says. The `unikit-additional-sections` comments are legitimate and stay out of
 #        scope: they are a parser marker the skill consumes, never content it prints.
 #        Degrades to a fail when it finds no template at all (NN-4 / RT-7 convention).
-SR2_TEMPLATES=("$TEMPLATES_DIR/unikit"/*.md)
+SR2_TEMPLATES=("$ROOT_DIR"/skills/unikit/engines/*/references/ENGINE_RULES.md)
 if [[ ! -e "${SR2_TEMPLATES[0]}" ]]; then
-    fail "SR-2 no data/engine-templates/skills/unikit/*.md found — the guard has no object left"
+    fail "SR-2 no skills/unikit/engines/*/references/ENGINE_RULES.md found — the guard has no object left"
 else
     SR2_HITS="$({ grep -rnE '</?(details|summary|b|br|div|span)( [^>]*)?>' "${SR2_TEMPLATES[@]}" 2>/dev/null || true; })"
     if [[ -z "$SR2_HITS" ]]; then
@@ -10115,7 +10101,8 @@ if [[ -z "$BX_WHY" ]]; then
     # 66820 -> 66880: research-link simplification, 2026-11-06 — the two grants of the hash script and the report line of a skipped check, less the pointer to the retired digest section
     # 66880 -> 66450: the tree hash left the skill for a script, 2026-11-06 — one short command instead of the pipeline and its rules
     # 66450 -> 66570: review of that change — a stale old record until the next full run, and a command that did not answer names no single cause
-    bx_max "BC-1:skill-size" 66570 "$UNIKIT_VERIFY_SKILL"
+    # 66570 -> 66970: the **Config reads.** pointer and the two grants of `unikit-ai config get` every skill carries (CFR-2), 2026-12-17
+    bx_max "BC-1:skill-size" 66970 "$UNIKIT_VERIFY_SKILL"
 
     # (BC-2) verify's branch: headings, the two level sentences, and the one place of suggested_next
     BX_CHK=$((BX_CHK + 1))
@@ -10169,7 +10156,8 @@ if [[ -z "$BX_WHY" ]]; then
     # 62560 -> 62580: the Subagent arguments pointer moved out of the alias section into one of its own (AP-22), +15 bytes of heading
     # 62580 -> 62720: research archive, 2026-10-28 — the linked research is read from the folder the contract's "Finding the folder" returns (+140 bytes)
     # 62720 -> 63100: research-link simplification, 2026-11-06 — the one reading rule of an index moved out of the contract into each reader, and the two grants of the hash script in place of the digest utilities
-    bx_max "BS-3:skill-size" 63100 "$UNIKIT_IMPROVE_SKILL"
+    # 63100 -> 63515: the **Config reads.** pointer and the two grants of `unikit-ai config get` every skill carries (CFR-2), 2026-12-17
+    bx_max "BS-3:skill-size" 63515 "$UNIKIT_IMPROVE_SKILL"
 
     # (BX-1) the four branch files: no agent-filter markers, no engine words, all point at the contract
     for f in "$BP_REF" "$BM_REF" "$BC_REF" "$BS_REF"; do
@@ -10209,7 +10197,8 @@ if [[ -z "$BX_WHY" ]]; then
     # 54520 -> 54540: the Subagent arguments pointer moved out of the alias section into one of its own (AP-22), +14 bytes of heading
     # 54540 -> 54640: research-link simplification, 2026-11-06 — the two grants of the hash script
     # 54640 -> 54425: a commit no longer moves the tree hash, 2026-11-06 — the paragraph that wrapped every commit is gone
-    bx_max "BM-6:implement-skill-size" 54425 "$UNIKIT_IMPLEMENT_SKILL"
+    # 54425 -> 54840: the **Config reads.** pointer and the two grants of `unikit-ai config get` every skill carries (CFR-2), 2026-12-17
+    bx_max "BM-6:implement-skill-size" 54840 "$UNIKIT_IMPLEMENT_SKILL"
     # (BC-4) a measurement the user skipped is a skipped row, not a blocker
     bx_has "BC-4:skipped-measure-is-a-blocker" '⏭️ SKIPPED' "$BC_REF"
     # (BC-5) a name stated in ## Not measured is accounted for — a measurement the user skipped is not a blocker
@@ -11442,8 +11431,9 @@ else
     for g in 'Skill' 'Bash'; do
         EXP_CHK=$((EXP_CHK + 1)); ! grep -qxF "  - $g" <<< "$EXP_FM" || EXP_WHY+=" EXP-1:forbidden-tool($g)"
     done
+    # 5 -> 6: the `Bash(unikit-ai config get *)` grant every skill carries for its **Config reads.** pointer (CFR-2)
     EXP_BASH_N="$({ grep -c '^  - Bash' <<< "$EXP_FM" || true; })"
-    EXP_CHK=$((EXP_CHK + 1)); [[ "$EXP_BASH_N" == "5" ]] || EXP_WHY+=" EXP-1:bash-pattern-count=${EXP_BASH_N}"
+    EXP_CHK=$((EXP_CHK + 1)); [[ "$EXP_BASH_N" == "6" ]] || EXP_WHY+=" EXP-1:bash-pattern-count=${EXP_BASH_N}"
     EXP_CHK=$((EXP_CHK + 1)); grep -qE '^# Game Design .* Experiment Partner$' "$EXP_SKILL" || EXP_WHY+=" EXP-1:no-title"
     EXP_CHK=$((EXP_CHK + 1)); grep -qE '^## Language Awareness .* BLOCKING PRE-REQUISITE$' "$EXP_SKILL" || EXP_WHY+=" EXP-1:no-language-block"
     for h in '## Delegation agents' '## Bootstrap Context (MANDATORY)' '## Intent resolution' '## Rules for every write' \
@@ -13386,6 +13376,103 @@ else
 fi
 
 # ─────────────────────────────────────────────
+# Part 7f11: engine-filter unit tests (scripts/test-engine-filter.mjs)
+# The <!-- unikit:engines … --> blocks: syntax, exact ids, nesting in agent blocks, subagents and injections.
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f11: engine-filter unit tests${NC}"
+
+set +e
+ENGINE_FILTER_OUTPUT=$(node "$ROOT_DIR/scripts/test-engine-filter.mjs" 2>&1)
+ENGINE_FILTER_EXIT=$?
+set -e
+
+if [[ $ENGINE_FILTER_EXIT -eq 0 ]]; then
+    pass "Engine-filter unit tests (EB-u1…EB-u14)"
+    echo "$ENGINE_FILTER_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Engine-filter unit tests (EB-u1…EB-u14)"
+    echo "$ENGINE_FILTER_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 7f12: engine-files unit tests and guards (scripts/test-engine-files.mjs)
+# The engines/<id>/ overlay plan, the clean skill install, and the guards over the engine files of the base skills.
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f12: engine-files unit tests and guards${NC}"
+
+set +e
+ENGINE_FILES_OUTPUT=$(node "$ROOT_DIR/scripts/test-engine-files.mjs" 2>&1)
+ENGINE_FILES_EXIT=$?
+set -e
+
+if [[ $ENGINE_FILES_EXIT -eq 0 ]]; then
+    pass "Engine-files unit tests and guards (EF-u, EF-i, EF-1…EF-4, EB-1)"
+    echo "$ENGINE_FILES_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Engine-files unit tests and guards (EF-u, EF-i, EF-1…EF-4, EB-1)"
+    echo "$ENGINE_FILES_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 7f13: engine set unit tests (scripts/test-engine-set.mjs)
+# The --bridges parser, the code-rule switch under a new engine, the network-failure path (ENS-u1…ENS-u10).
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f13: engine set unit tests${NC}"
+
+set +e
+ENGINE_SET_UNIT_OUTPUT=$(node "$ROOT_DIR/scripts/test-engine-set.mjs" 2>&1)
+ENGINE_SET_UNIT_EXIT=$?
+set -e
+
+if [[ $ENGINE_SET_UNIT_EXIT -eq 0 ]]; then
+    pass "Engine set unit tests (ENS-u1…ENS-u10)"
+    echo "$ENGINE_SET_UNIT_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Engine set unit tests (ENS-u1…ENS-u10)"
+    echo "$ENGINE_SET_UNIT_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 7f14: config-layers unit tests (scripts/test-config-layers.mjs)
+# Paths, the merge rule, the edit at the range of one node on the real template, the key catalog,
+# the parse of keys and values, the two folder variables, the review fixes (GC-u1…GC-u31).
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f14: config-layers unit tests${NC}"
+
+set +e
+CONFIG_LAYERS_OUTPUT=$(node "$ROOT_DIR/scripts/test-config-layers.mjs" 2>&1)
+CONFIG_LAYERS_EXIT=$?
+set -e
+
+if [[ $CONFIG_LAYERS_EXIT -eq 0 ]]; then
+    pass "Config-layers unit tests (GC-u1…GC-u31)"
+    echo "$CONFIG_LAYERS_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Config-layers unit tests (GC-u1…GC-u31)"
+    echo "$CONFIG_LAYERS_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 7f15: config-edit unit tests (scripts/test-config-edit.mjs)
+# The table of `config edit` through a scripted prompt: one file per run, the value in effect before
+# saving, quit with a question, a refused edit writes nothing, a save on top of a changed file (GC-15, GC-17…GC-20, GC-26…GC-30).
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f15: config-edit unit tests${NC}"
+
+set +e
+CONFIG_EDIT_OUTPUT=$(node "$ROOT_DIR/scripts/test-config-edit.mjs" 2>&1)
+CONFIG_EDIT_EXIT=$?
+set -e
+
+if [[ $CONFIG_EDIT_EXIT -eq 0 ]]; then
+    pass "Config-edit unit tests (GC-15, GC-17…GC-20, GC-26…GC-30)"
+    echo "$CONFIG_EDIT_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Config-edit unit tests (GC-15, GC-17…GC-20, GC-26…GC-30)"
+    echo "$CONFIG_EDIT_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
 # Part 7g: validate <!-- unikit:agents --> markers in skills/subagents
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 7g: agent-marker validation${NC}"
@@ -13664,7 +13751,7 @@ if [[ ! -s "$APX_ARGS_FILE" ]]; then
 else
     for apx_lit in \
         'Every subagent a skill launches takes a model and an effort argument' \
-        'together with `.unikit/system/subagent-roles.md` and `.unikit/config.yaml`' \
+        'together with `.unikit/system/subagent-roles.md`, once per run and never at Bootstrap; read the config keys it names as `.unikit/system/config-read.md` says' \
         'The role of a launch — reader, validator or executor — decides which config key it reads' \
         'WARN [delegation] subagent-roles table missing — every launch treated as an executor' \
         'explicit word.** The user has asked for the argument in so many words' \
@@ -13830,7 +13917,7 @@ for apx_f in "$ROOT_DIR"/subagents/*.md; do
         APX_COORD_N=$((APX_COORD_N + 1))
         [[ "${apx_has:-0}" -ge 1 ]] || APX_WHY+=" AP-20:launcher-without-section:${apx_f#"$ROOT_DIR"/}"
         for apx_lit in \
-            '`.unikit/system/subagent-arguments.md`, `.unikit/system/subagent-roles.md` and `.unikit/config.yaml`' \
+            '`.unikit/system/subagent-arguments.md` and `.unikit/system/subagent-roles.md`, and read the config keys below as `.unikit/system/config-read.md` says' \
             'On Claude Code the keys are `subagents.model.claude.<role>` and `subagents.effort.claude.<role>`' \
             'as the `model` and `effort` call parameters of the launch' \
             'A parameter with nothing to pass is left out of the call' \
@@ -14111,6 +14198,204 @@ else
     fail "UQ-1…UQ-9 user questions:$UQ_WHY"
 fi
 # <<< UQ block
+
+# ─────────────────────────────────────────────
+# Part 7g14: CFR-1…CFR-6 — config reads go through `unikit-ai config get`
+# ─────────────────────────────────────────────
+# One flat contract, data/config-read.md, says how a skill reads a setting: `unikit-ai config get <key> --json`,
+# which applies the project file over the global one; a hand-read file applies neither. Every skill (each reads
+# `language.*` through LANGUAGE_RULES.md) and every agent file that names a config key carries ONE pointer line
+# `**Config reads.**` above its first `## ` heading and the grant of the command in both shells. Which files carry
+# it is derived (the grant, the LANGUAGE_RULES.md path, a key named in an agent file), never listed. A direct read
+# is caught by an ALLOW-LIST, not by words: "use `language.ui` from `.unikit/config.yaml`" holds no "read", and a
+# word search missed more than half of the reads. `/unikit` is the writer of the project file: it reads its own
+# values with `--project` only and never names the global layer. Prefix CFR-, because CR- is the content-read
+# family. A process start costs ~0.2 s on Windows, so every check reads all its files in ONE awk or grep and the
+# rest is bash. Own accumulators CFR_*; every grep inside $( … ) / < <( … ) is wrapped in { … || true; }.
+echo -e "\n${BOLD}Part 7g14: config reads through unikit-ai config get (CFR)${NC}"
+
+CFR_WHY=""
+CFR_N=0
+CFR_FILE="$ROOT_DIR/data/config-read.md"
+CFR_POINTER='**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.'
+CFR_POINTER_UNIKIT='**Config reads.** This skill reads its own values with `unikit-ai config get <key> --project --json` as `.unikit/system/config-read.md` says and never reads the global file; it writes `.unikit/config.yaml` itself, as its steps say. If the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.'
+CFR_BASH_GRANT='  - Bash(unikit-ai config get *)'
+CFR_PS_GRANT='  - PowerShell(unikit-ai config get *)'
+CFR_UNIKIT_SKILL="$ROOT_DIR/skills/unikit/SKILL.md"
+
+# One awk over every file given: per file one tab-separated line
+# "<file> <bash grant> <powershell grant> <bare Bash tool> <pointers> <first pointer line> <first ## line>
+#  <names LANGUAGE_RULES.md> <names a config key in backticks> <pointers whose text is not the expected one>".
+# The expected text is CFR_POINTER_UNIKIT for <unikit file> and CFR_POINTER for every other file (CFR-3).
+cfr_scan() { # <unikit file> <file>...
+    local unikit="$1"; shift
+    awk -v bg="$CFR_BASH_GRANT" -v pg="$CFR_PS_GRANT" -v p="$CFR_POINTER" -v pu="$CFR_POINTER_UNIKIT" -v uf="$unikit" '
+        function emit() { if (f != "") printf "%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", f, gb, gp, bare, pc, pl, h, lr, key, bad }
+        FNR == 1 { emit(); f = FILENAME; fm = 0; body = 0; gb = gp = bare = pc = pl = h = lr = key = bad = 0 }
+        FNR == 1 && /^---$/ { fm = 1; next }
+        fm && /^---$/ { fm = 0; body = 1; next }
+        fm && $0 == bg { gb = 1 }
+        fm && $0 == pg { gp = 1 }
+        fm && $0 == "  - Bash" { bare = 1 }
+        body && /^## / && !h { h = FNR }
+        /^\*\*Config reads\.\*\*/ { pc++; if (!pl) pl = FNR; if ($0 != (f == uf ? pu : p)) bad++ }
+        index($0, ".unikit/system/LANGUAGE_RULES.md") { lr = 1 }
+        /`(language|git|testing|workflow)\.[a-z_.]+`|`subagents\.(model|effort)/ { key = 1 }
+        END { emit() }' "$@"
+}
+
+# (CFR-4) the lines that name the project file and are not the pointer, as "<file>:<line>"; reads `grep -n` output
+cfr_direct_reads() { # <grep -nF output, "file:line:text"> → CFR_DIRECT (list), CFR_PTR_LINES, CFR_ALLOWED_LINES
+    local l file rest n text rel
+    CFR_DIRECT=""
+    while IFS= read -r l; do
+        [[ -n "$l" ]] || continue
+        file="${l%%:*}"; rest="${l#*:}"; n="${rest%%:*}"; text="${rest#*:}"
+        rel="${file#"$ROOT_DIR"/}"
+        CFR_N=$((CFR_N + 1))
+        case "$rel" in
+            skills/unikit/*|skills/unikit-help/*|data/config-read.md|data/cli-contract.md)
+                CFR_ALLOWED_LINES=$((CFR_ALLOWED_LINES + 1)); continue ;;
+        esac
+        if [[ "$text" == "$CFR_POINTER" ]]; then CFR_PTR_LINES=$((CFR_PTR_LINES + 1)); else CFR_DIRECT+=" CFR-4:direct-read:$rel:$n"; fi
+    done <<< "$1"
+}
+
+# (CFR-1) the contract: its formulations, flat (no variable), no agent named
+if [[ ! -s "$CFR_FILE" ]]; then
+    CFR_WHY+=" CFR-1:missing-contract"
+else
+    CFR_TEXT="$(<"$CFR_FILE")"
+    for cfr_lit in \
+        '`unikit-ai config get <key> --json`' \
+        '"source": "project" | "global" | "merged" | "unset"' \
+        '## Reading a value' \
+        '## When the command cannot run' \
+        '`WARN [config] unikit-ai config unavailable — read the project file only`' \
+        'Never open `.unikit/config.yaml`'; do
+        CFR_N=$((CFR_N + 1))
+        [[ "$CFR_TEXT" == *"$cfr_lit"* ]] || CFR_WHY+=" CFR-1:contract-lacks(${cfr_lit:0:28})"
+    done
+    for cfr_ban in '{{' 'Claude' 'Codex' 'Cursor' 'Kimi' 'Antigravity' 'Qwen' 'OpenCode' 'Gemini'; do
+        CFR_N=$((CFR_N + 1))
+        [[ "$CFR_TEXT" != *"$cfr_ban"* ]] || CFR_WHY+=" CFR-1:names($cfr_ban)"
+    done
+fi
+
+# (CFR-2) carriers: a skill with the grant (and every skill that reads LANGUAGE_RULES.md) carries both grants and
+#         ONE pointer above its first heading; a skill without the grant carries no pointer. An agent file that names
+#         a config key carries the pointer and a shell to run the command with. (CFR-3) every pointer's text.
+CFR_CARRIERS=0
+CFR_AGENTS=0
+while IFS=$'\t' read -r cfr_f cfr_gb cfr_gp cfr_bare cfr_pc cfr_pl cfr_h cfr_lr cfr_key cfr_bad; do
+    [[ -n "$cfr_f" ]] || continue
+    cfr_rel="${cfr_f#"$ROOT_DIR"/}"
+    CFR_N=$((CFR_N + 1))
+    [[ "$cfr_bad" == 0 ]] || CFR_WHY+=" CFR-3:pointer-text:$cfr_rel"
+    case "$cfr_rel" in
+        skills/*) cfr_carrier="$cfr_gb" ;;
+        *)        cfr_carrier="$cfr_key" ;;
+    esac
+    if [[ "$cfr_carrier" == 1 ]]; then
+        if [[ "$cfr_rel" == skills/* ]]; then
+            CFR_CARRIERS=$((CFR_CARRIERS + 1))
+            [[ "$cfr_gp" == 1 ]] || CFR_WHY+=" CFR-2:no-powershell-grant:$cfr_rel"
+        else
+            CFR_AGENTS=$((CFR_AGENTS + 1))
+            [[ "$cfr_bare" == 1 || "$cfr_gb" == 1 ]] || CFR_WHY+=" CFR-2:agent-without-shell:$cfr_rel"
+        fi
+        if [[ "$cfr_pc" != 1 ]]; then
+            CFR_WHY+=" CFR-2:pointer-count=$cfr_pc:$cfr_rel"
+        elif [[ "$cfr_h" -gt 0 && "$cfr_pl" -gt "$cfr_h" ]]; then
+            CFR_WHY+=" CFR-2:pointer-below-first-heading:$cfr_rel"
+        fi
+    else
+        [[ "$cfr_rel" == skills/* && "$cfr_lr" == 1 ]] && CFR_WHY+=" CFR-2:no-pointer:$cfr_rel"
+        [[ "$cfr_pc" == 0 ]] || CFR_WHY+=" CFR-2:pointer-without-grant-or-key:$cfr_rel"
+    fi
+done < <(cfr_scan "$CFR_UNIKIT_SKILL" "$ROOT_DIR"/skills/*/SKILL.md "$ROOT_DIR"/subagents/*.md)
+[[ "$CFR_CARRIERS" -gt 0 ]] || CFR_WHY+=" CFR-2:no-carrier-found"
+[[ "$CFR_AGENTS" -gt 0 ]] || CFR_WHY+=" CFR-2:no-agent-file-names-a-key"
+
+# (CFR-4) no direct read outside the allow-list: skills/unikit/** (the writer of the project file and the
+#         LANGUAGE_RULES.md template, held by CFR-5/CFR-6), skills/unikit-help/** (help about the project's files),
+#         the contract itself and data/cli-contract.md (what the `config` commands write — the CLI, not a read).
+CFR_PTR_LINES=0
+CFR_ALLOWED_LINES=0
+cfr_direct_reads "$({ grep -rnF --include='*.md' '.unikit/config.yaml' "$ROOT_DIR/skills" "$ROOT_DIR/subagents" "$ROOT_DIR/data" || true; })"
+CFR_WHY+="$CFR_DIRECT"
+[[ "$CFR_ALLOWED_LINES" -gt 0 ]] || CFR_WHY+=" CFR-4:allow-list-saw-nothing"
+[[ "$CFR_PTR_LINES" -gt 0 ]] || CFR_WHY+=" CFR-4:no-pointer-line-seen"
+
+# (CFR-5) /unikit reads its own values with --project and never names the global layer. The frontmatter grants
+#         and the two files that serve every skill (the LANGUAGE_RULES.md template, the config template) are exempt.
+CFR_UNIKIT_GETS=0
+CFR_UNIKIT_PROJECT_FILES=""
+while IFS= read -r cfr_l; do
+    [[ -n "$cfr_l" ]] || continue
+    cfr_file="${cfr_l%%:*}"; cfr_rest="${cfr_l#*:}"; cfr_n="${cfr_rest%%:*}"; cfr_text="${cfr_rest#*:}"
+    cfr_rel="${cfr_file#"$ROOT_DIR"/}"
+    case "$cfr_rel" in */references/LANGUAGE_RULES_TEMPLATE.md|*/references/config-template.yaml) continue ;; esac
+    [[ "$cfr_text" == "$CFR_BASH_GRANT" || "$cfr_text" == "$CFR_PS_GRANT" ]] && continue
+    CFR_N=$((CFR_N + 1)); CFR_UNIKIT_GETS=$((CFR_UNIKIT_GETS + 1))
+    if [[ "$cfr_text" == *"--project"* ]]; then
+        CFR_UNIKIT_PROJECT_FILES+=" $cfr_rel"
+    else
+        CFR_WHY+=" CFR-5:get-without-project:$cfr_rel:$cfr_n"
+    fi
+done <<< "$({ grep -rnF 'unikit-ai config get' "$ROOT_DIR/skills/unikit" || true; })"
+[[ "$CFR_UNIKIT_GETS" -gt 0 ]] || CFR_WHY+=" CFR-5:no-config-get-in-unikit"
+for cfr_rel in skills/unikit/SKILL.md skills/unikit/references/mode-menu.md; do
+    CFR_N=$((CFR_N + 1))
+    [[ "$CFR_UNIKIT_PROJECT_FILES " == *" $cfr_rel "* ]] || CFR_WHY+=" CFR-5:no-project-read:$cfr_rel"
+done
+while IFS= read -r cfr_l; do
+    [[ -n "$cfr_l" ]] || continue
+    cfr_file="${cfr_l%%:*}"; cfr_rest="${cfr_l#*:}"
+    cfr_rel="${cfr_file#"$ROOT_DIR"/}"
+    case "$cfr_rel" in */references/LANGUAGE_RULES_TEMPLATE.md|*/references/config-template.yaml) continue ;; esac
+    CFR_WHY+=" CFR-5:names-the-global-layer:$cfr_rel:${cfr_rest%%:*}"
+done <<< "$({ grep -rnE -- '--global|~/\.unikit|UNIKIT_GLOBAL_DIR|\{\{unikit_global_dir\}\}' "$ROOT_DIR/skills/unikit" || true; })"
+
+# (CFR-6) the texts that tell every skill how to read: the LANGUAGE_RULES.md template, the subagent-arguments
+#         contract, and the actualization mode that leaves the `extensions` section alone
+cfr_need() { # <reason> <literal> <file>
+    CFR_N=$((CFR_N + 1))
+    grep -qF -- "$2" "$3" || CFR_WHY+=" $1"
+}
+cfr_need "CFR-6:template-command" '`unikit-ai config get language --json`' "$ROOT_DIR/skills/unikit/references/LANGUAGE_RULES_TEMPLATE.md"
+cfr_need "CFR-6:template-contract" '.unikit/system/config-read.md' "$ROOT_DIR/skills/unikit/references/LANGUAGE_RULES_TEMPLATE.md"
+cfr_need "CFR-6:subagent-arguments-contract" '.unikit/system/config-read.md' "$ROOT_DIR/data/subagent-arguments.md"
+cfr_need "CFR-6:mode-config-extensions" 'Keys under the top-level `extensions` section are settings of installed extensions' "$ROOT_DIR/skills/unikit/references/mode-config.md"
+
+# Self-test: CFR-3 and CFR-4 can turn red. Copies of one SKILL.md in $CHILD_DIR (outside the tree, removed on
+# exit): one with a changed pointer, one with a direct read added. Same functions, same allow-list.
+CFR_SELF=""
+cfr_probe_src="$ROOT_DIR/skills/unikit-todo/SKILL.md"
+cfr_probe_dir="$CHILD_DIR/cfr-self-test"
+mkdir -p "$cfr_probe_dir"
+{ sed 's/a section at a time, never by opening the file/a section at a time/' "$cfr_probe_src" > "$cfr_probe_dir/pointer.md"; } || true
+{ cat "$cfr_probe_src"; printf '%s\n' 'Read `.unikit/config.yaml` and take `language.ui`.'; } > "$cfr_probe_dir/direct.md"
+cfr_probe_bad="$({ cfr_scan "$CFR_UNIKIT_SKILL" "$cfr_probe_dir/pointer.md" || true; } | { cut -f10 || true; })"
+[[ "$cfr_probe_bad" == 1 ]] || CFR_SELF+=" CFR-self:CFR-3-stays-green(bad=$cfr_probe_bad)"
+cfr_saved=("$CFR_N" "$CFR_PTR_LINES" "$CFR_ALLOWED_LINES")
+cfr_direct_reads "$({ grep -nF '.unikit/config.yaml' "$cfr_probe_dir/direct.md" /dev/null || true; })"
+[[ "$CFR_DIRECT" == *"CFR-4:direct-read:"*"direct.md:"* ]] || CFR_SELF+=" CFR-self:CFR-4-stays-green"
+CFR_N="${cfr_saved[0]}"; CFR_PTR_LINES="${cfr_saved[1]}"; CFR_ALLOWED_LINES="${cfr_saved[2]}"
+rm -rf "$cfr_probe_dir"
+if [[ -z "$CFR_SELF" ]]; then
+    pass "CFR self-test: a changed pointer fails CFR-3 and an added direct read fails CFR-4"
+else
+    fail "CFR self-test:$CFR_SELF"
+fi
+
+(( CFR_N > 0 )) || CFR_WHY+=" CFR:scanned-nothing"
+if [[ -z "$CFR_WHY" ]]; then
+    pass "CFR-1…CFR-6 config reads: the contract, the pointer and both grants in $CFR_CARRIERS skills and $CFR_AGENTS agent files, no direct read outside the allow-list, /unikit reads with --project only, the template and the actualization mode ($CFR_N checks)"
+else
+    fail "CFR-1…CFR-6 config reads:$CFR_WHY"
+fi
+# <<< CFR block
 
 # ─────────────────────────────────────────────
 # Part 7g4: UA-1…UA-4 — the agent directory rules and the universal agent (source level)
@@ -14676,8 +14961,9 @@ es_need() {   # <path under ROOT_DIR> <fixed string> <reason tag>
     { grep -qF -- "$2" "$es_p" || false; } || ES_WHY+=" $3"
 }
 
-# (ES-1) the loops that reinstall or remove an extension's files read the narrowed manifest
-es_need src/cli/commands/update.ts 'filterManifest(' "ES-1:update-loop-unfiltered"
+# (ES-1) the loops that reinstall or remove an extension's files read the narrowed manifest;
+# update reinstalls through reinstallExtensionAssets, which reads the narrowed manifest
+es_need src/cli/commands/update.ts 'reinstallExtensionAssets(' "ES-1:update-loop-not-shared"
 es_need src/core/installer/agent-removal.ts 'filterManifest(' "ES-1:agent-removal-unfiltered"
 es_need src/core/extension-ops.ts 'filterManifest(' "ES-1:extension-ops-unfiltered"
 if [[ -s "$ROOT_DIR/src/cli/commands/update.ts" ]] \
@@ -14962,6 +15248,57 @@ else
 fi
 
 # ─────────────────────────────────────────────
+# Part 10d: extension acceptance smoke tests (scripts/test-extension-package.sh, XP-1…XP-25)
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 10d: extension acceptance smoke tests${NC}"
+
+child_wait extpkg
+EXT_PACKAGE_SMOKE_OUTPUT="$CHILD_OUTPUT"
+EXT_PACKAGE_SMOKE_EXIT="$CHILD_EXIT"
+
+if [[ $EXT_PACKAGE_SMOKE_EXIT -eq 0 ]]; then
+    pass "extension acceptance smoke tests"
+    echo "$EXT_PACKAGE_SMOKE_OUTPUT" | grep '✓' | sed 's/^/    /'
+else
+    fail "extension acceptance smoke tests"
+    echo "$EXT_PACKAGE_SMOKE_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 10e: config smoke tests (scripts/test-config-cli.sh, GC-1…GC-14, GC-16, GC-21…GC-25, GC-31)
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 10e: config smoke tests${NC}"
+
+child_wait configcli
+CONFIG_CLI_SMOKE_OUTPUT="$CHILD_OUTPUT"
+CONFIG_CLI_SMOKE_EXIT="$CHILD_EXIT"
+
+if [[ $CONFIG_CLI_SMOKE_EXIT -eq 0 ]]; then
+    pass "config smoke tests"
+    echo "$CONFIG_CLI_SMOKE_OUTPUT" | grep '✓' | sed 's/^/    /'
+else
+    fail "config smoke tests"
+    echo "$CONFIG_CLI_SMOKE_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
+# Part 10c: engine set smoke tests (scripts/test-engine-set.sh, ENS-1…ENS-10)
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 10c: engine set smoke tests${NC}"
+
+child_wait engineset
+ENGINE_SET_SMOKE_OUTPUT="$CHILD_OUTPUT"
+ENGINE_SET_SMOKE_EXIT="$CHILD_EXIT"
+
+if [[ $ENGINE_SET_SMOKE_EXIT -eq 0 ]]; then
+    pass "engine set smoke tests"
+    echo "$ENGINE_SET_SMOKE_OUTPUT" | grep '✓' | sed 's/^/    /'
+else
+    fail "engine set smoke tests"
+    echo "$ENGINE_SET_SMOKE_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
 # Part 9: No legacy settings.json references + LANGUAGE_RULES validation
 # ─────────────────────────────────────────────
 # Skills and subagents now reference .unikit/system/LANGUAGE_RULES.md
@@ -14971,7 +15308,6 @@ echo -e "\n${BOLD}=== Validate language rules setup (no legacy settings.json) ==
 
 LEGACY_PATTERN='\.unikit/settings\.json'
 LEGACY_ERRORS=0
-TPLVAR_ERRORS=0
 
 # All skills must NOT reference legacy settings.json
 for skill_dir in "$ROOT_DIR"/skills/*/; do
@@ -15006,26 +15342,17 @@ for agent_file in "$ROOT_DIR"/subagents/*.md; do
     fi
 done
 
-# Engine templates must NOT reference legacy settings.json, and must NOT carry a
-# {{ }} template variable: `installEngineTemplates` is readTextFile → writeTextFile,
-# so `processTemplate` never runs over them and an unsubstituted variable does not
-# expand — it travels to the user's project as literal text. The whole-directory
-# sweep is the only guard the verify templates have; ED-8 covers one plan template.
+# Engine files of the skills must NOT reference legacy settings.json. They are installed through
+# the skill installer and are substituted like any reference file, so a `{{ }}` variable is fine
+# here; an unresolved one in the installed tree is caught by test-install.sh ("unresolved template
+# placeholders").
 while IFS= read -r -d '' tpl_file; do
     rel_path="${tpl_file#$ROOT_DIR/}"
     if grep -qE "$LEGACY_PATTERN" "$tpl_file" 2>/dev/null; then
         fail "$rel_path — still references legacy .unikit/settings.json"
         LEGACY_ERRORS=$((LEGACY_ERRORS + 1))
     fi
-    if grep -qF '{{' "$tpl_file" 2>/dev/null; then
-        fail "$rel_path — carries a {{ }} template variable (installEngineTemplates writes verbatim; it would reach the user as literal text)"
-        TPLVAR_ERRORS=$((TPLVAR_ERRORS + 1))
-    fi
-done < <(find "$ROOT_DIR/data/engine-templates" -type f -name '*.md' -print0 2>/dev/null)
-
-if [[ $TPLVAR_ERRORS -eq 0 ]]; then
-    pass "no {{ }} template variables in data/engine-templates (installEngineTemplates writes verbatim)"
-fi
+done < <(find "$ROOT_DIR"/skills/*/engines -type f -name '*.md' -print0 2>/dev/null)
 
 # LANGUAGE_RULES_TEMPLATE.md must exist in skills/unikit/references/
 LANG_RULES_TPL="$ROOT_DIR/skills/unikit/references/LANGUAGE_RULES_TEMPLATE.md"

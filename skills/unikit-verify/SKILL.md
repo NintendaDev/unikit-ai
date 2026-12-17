@@ -25,6 +25,8 @@ allowed-tools:
   - Agent
   - AskUserQuestion
   - Skill
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: false
 user-invocable: true
 metadata:
@@ -38,6 +40,8 @@ metadata:
 Verify that the implementation matches the plan, nothing was missed, and the code is ready for merge.
 
 This skill runs after `/unikit-implement` or manually at any time.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -56,7 +60,7 @@ Do not announce, confirm, or mention the language setting.
 ## Subagent launches
 
 **Subagent arguments.** Before the first subagent you launch, read `.unikit/system/subagent-arguments.md`
-and `.unikit/config.yaml` once and settle the model and effort of every launch as that file says.
+once and settle the model and effort of every launch as that file says.
 Keys: `subagents.model.{{agent_id}}.<role>`, `subagents.effort.{{agent_id}}.<role>`;
 built-in model of a reader and a validator: `"{{agent_model_default}}"`, of an executor: none.
 If the file cannot be read, print
@@ -743,7 +747,7 @@ Options:
 4. Skip — I'll handle it myself
 ```
 
-**The pull request option.** After a check of the whole plan (`phase_scope = all`, no `➖ NOT EXECUTED` task) with **no blocker**, in a git repository (`git.enabled` from `.unikit/config.yaml`; no key → a `.git` directory decides) and on a branch other than the base of Step 0.4, option 1 becomes `Pull request — run /unikit-pr`: there is nothing to fix, and the question keeps its four options. The choice invokes `unikit-pr` with no argument (`## Skill calls`): a closed plan is read from its checkboxes. When `{{skills_dir}}/unikit-pr/SKILL.md` does not exist (a project that ran `update` without `--install-new`), print `WARN [pr] /unikit-pr is not installed — run unikit-ai update --install-new` instead of a command that does not exist. The `unikit-gate-result` block's `suggested_next` does not change.
+**The pull request option.** After a check of the whole plan (`phase_scope = all`, no `➖ NOT EXECUTED` task) with **no blocker**, in a git repository (`git.enabled`, **Config reads.**; no key → a `.git` directory decides) and on a branch other than the base of Step 0.4, option 1 becomes `Pull request — run /unikit-pr`: there is nothing to fix, and the question keeps its four options. The choice invokes `unikit-pr` with no argument (`## Skill calls`): a closed plan is read from its checkboxes. When `{{skills_dir}}/unikit-pr/SKILL.md` does not exist (a project that ran `update` without `--install-new`), print `WARN [pr] /unikit-pr is not installed — run unikit-ai update --install-new` instead of a command that does not exist. The `unikit-gate-result` block's `suggested_next` does not change.
 
 A balance plan with no blocker repeats its hand-back command as the last line, in plain text after the gate-result block — `references/balance-checks.md` → `## Step 5`.
 
@@ -792,7 +796,7 @@ Strict mode is recommended before merging to the base branch or creating a PR.
 ## Important Rules
 
 1. **Read-only by default** — verification only reads and analyzes; fixes only with explicit user consent. **Sole automatic write:** the all-AC-met `implemented` writeback to the design layer (Step 3.9)
-2. **Respond in the configured language** — use `language.ui` from `.unikit/config.yaml` (default: English)
+2. **Respond in the configured language** — use `language.ui` (**Config reads.**; default: English)
 3. **Precise references** — always provide file:line for each finding
 4. **No false positives** — if unsure, mark as "⚠️ Verify manually"
 5. **Do not modify .unikit/ files** — only report drift and suggest updates. **Single exception:** Step 3.9's all-AC-met writeback to `.unikit/gamedesign/GD-IDS.yaml` (`implemented_version`) — the lone sanctioned code→design write (a single surface; GAME.md's `## System Map [gen]` renders the `implemented` state read-only from it)

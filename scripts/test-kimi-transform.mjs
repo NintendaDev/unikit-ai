@@ -417,7 +417,7 @@ await group('T', async () => {
     assertTrue('T1f the invocation hint names /unikit-plan', typeof onboarding.invocationHint === 'string' && onboarding.invocationHint.includes('/unikit-plan'));
     const poolHints = onboarding.welcomeMessage.filter((line) => line.includes('.kimi-code/kimi-subagent-models.toml'));
     assertEq('T1h the optional pool hint appears exactly once in the init welcome', poolHints.length, 1);
-    for (const fragment of ['$KIMI_CODE_HOME/config.toml', '~/.kimi-code/config.toml', 'manually merge', 'does not write global config', '.unikit/config.yaml']) {
+    for (const fragment of ['$KIMI_CODE_HOME/config.toml', '~/.kimi-code/config.toml', 'manually merge', 'does not write the Kimi global config', '.unikit/config.yaml']) {
         assertTrue(`T1h the pool hint names ${fragment}`, poolHints[0]?.includes(fragment), poolHints[0]);
     }
 

@@ -40,7 +40,7 @@ The questions of Step C of the mode (tests, documentation, milestone, extra requ
 
 This replaces `### Step A` of full and ultra; fast gets the same mechanics.
 
-- The key is `git.experiment_branch_prefix` of `.unikit/config.yaml`; a missing file or key, or an empty value, defaults to experiment/ silently.
+- The key is `git.experiment_branch_prefix` (**Config reads.**); an unset key or an empty value defaults to experiment/ silently.
 - The branch name is `<prefix><YYYY-MM-DD>-<topic>` (the date is today, `Bash(date *)`); `<topic>` is English kebab-case up to 40 characters: for one card its slug without the number (`timer-variant`), for a set a short name of what the set tests (2-4 words). The base: `--base` > `git.base_branch` > `main` (the chain of Step 0.1).
 - `git.enabled = false` or `git.create_branches = false` → no question and no branch: the section gets `Branch: none` and `Base: none`; the user's settings are stronger.
 - `--base <branch>` → no question, the branch is created (the flag implies intent; the general rule of step A).

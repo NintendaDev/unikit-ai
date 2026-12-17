@@ -16,6 +16,8 @@ allowed-tools:
   - Bash(git *)
   - AskUserQuestion
   - Agent
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: true
 user-invocable: true
 metadata:
@@ -27,6 +29,8 @@ metadata:
 # Roadmap — Strategic Project Planning
 
 Create and maintain a high-level project roadmap with major milestones.
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
@@ -43,7 +47,7 @@ Do not announce, confirm, or mention the language setting.
 ## Subagent launches
 
 **Subagent arguments.** Before the first subagent you launch, read `.unikit/system/subagent-arguments.md`
-and `.unikit/config.yaml` once and settle the model and effort of every launch as that file says.
+once and settle the model and effort of every launch as that file says.
 Keys: `subagents.model.{{agent_id}}.<role>`, `subagents.effort.{{agent_id}}.<role>`;
 built-in model of a reader and a validator: `"{{agent_model_default}}"`, of an executor: none.
 If the file cannot be read, print
@@ -379,6 +383,6 @@ Show updated summary:
 4. **Completed table tracks history** — every checked milestone gets a date entry
 5. **NO implementation** — this skill only plans, use `/unikit-plan` to start a feature and `/unikit-implement` to execute
 6. **Ownership boundary** — this command owns `.unikit/ROADMAP.md`. `/unikit-implement` may only mark milestones completed when implementation evidence is clear
-7. **Respond in the configured language** — use `language.ui` from `.unikit/config.yaml` (default: English) for all user-facing messages
+7. **Respond in the configured language** — use `language.ui` (**Config reads.**; default: English) for all user-facing messages
 8. **References are append-only** — never remove document references unless explicitly asked by the user
 9. **References require documents** — only add the `## References` section when actual documents were provided; never generate it with empty content

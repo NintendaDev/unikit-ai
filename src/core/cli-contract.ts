@@ -127,6 +127,74 @@ export const GENRES_COMMANDS: CommandEntry[] = [
   },
 ];
 
+// --- Engine commands ---
+//
+// `engine set` switches the project to another engine (DEC-007, DEC-021). Exit codes are a SUBSET of
+// the unified rules codes: 0 · 1 · 2 · 3 · 8.
+
+export const ENGINE_SET_EXIT_CODES: ExitCodeEntry[] = [
+  { code: 0, meaning: 'Success, or the project is already on that engine (nothing is written)' },
+  { code: 1, meaning: 'No `.unikit.json` in the current folder' },
+  { code: 2, meaning: 'Rules registry unreachable — the engine was not changed (every registry read happens before the first write)' },
+  { code: 3, meaning: 'Unknown engine id, unknown bridge id in `--bridges`, a malformed `--bridges` list, or no `--bridges` without a terminal while the new engine has bridges' },
+  { code: 8, meaning: 'Project out of date — run `unikit-ai update` first' },
+];
+
+export const ENGINE_COMMANDS: CommandEntry[] = [
+  {
+    command: 'unikit-ai engine set <id>',
+    description: 'Switch the project to another engine (an engine id as `init` offers them; an unknown id lists the known ones). Asks which bridges of the new engine to select (pre-checked: the bridges both engines share, otherwise the package default) or takes them from `--bridges`; drops the bridges of the previous engine from the selection and removes their entries from the agent settings files (a command-line bridge has no entry and is never removed by name); fetches the `code` rules installed from the registry again for the new engine without a version check, keeps a locally edited rule with a warning, removes a rule the new engine does not have (with its reference files), and leaves `source: local` rules, bridge rules and the `gamedesign` module alone; writes `engine` to `.unikit.json`; then runs a normal `unikit-ai update` (skills, subagents, extensions and their replacements, grants, injections, bridge rules and notes, system files, the rules index). Editing `.unikit.json` by hand and running `update` keeps working but leaves the previous bridges selected.',
+    flags: ['--bridges <ids>|none'],
+    outputFormat: 'Human-readable: one summary line `Engine: <from> → <to>. Bridges: <ids|none>. Code rules: N refetched, M removed, K kept.` followed by the update report. Exit 0 also when the engine is already the requested one.',
+  },
+];
+
+// --- Config commands ---
+//
+// The project file `.unikit/config.yaml` over the global file `~/.unikit/config.yaml` (DEC-011…DEC-024).
+// Exit codes are a SUBSET of the unified rules codes.
+
+export const CONFIG_EXIT_CODES: ExitCodeEntry[] = [
+  { code: 0, meaning: 'Success — including a read that finds the key `unset` and an `unset` with nothing to remove' },
+  { code: 1, meaning: 'No `.unikit.json` in the current folder for `--project`, or no `.unikit/config.yaml` to write into (run /unikit first — the CLI never creates the project file); also an unexpected failure such as an unreadable config template of a damaged package (its message, never a stack trace)' },
+  { code: 3, meaning: 'Invalid arguments: a malformed key, a value of the wrong type, both or neither of `--project` / `--global` on a write, a key no catalog declares, a key of the section of an installed extension whose name has a dot, a section where a value is written or removed, an extra argument, or an unknown option (a value that starts with `-` goes after `--`)' },
+  { code: 4, meaning: '`config edit` without a terminal — use `config set` / `config unset`' },
+  { code: 5, meaning: 'The settings file to write is not valid YAML, is written in flow style where the edit lands, the edit would change other settings, or the file could not be written — nothing is written' },
+];
+
+export const CONFIG_COMMANDS: CommandEntry[] = [
+  {
+    command: 'unikit-ai config get <key> [--project|--global]',
+    description: 'Print the value of one dotted key and where it comes from. Without a flag the project file wins over the global file (mappings merge key by key, a list or a scalar of the project replaces the global one); `--project` or `--global` read that one file. The CLI knows no defaults: a key in neither file is `unset`, and the skill applies its own default. A settings file that does not parse is ignored with one WARN line on stderr. Outside a project only the global file is read. Exit 0 on every read.',
+    flags: ['--project', '--global', '--json'],
+    outputFormat: '{"value": <value|null>, "source": "project|global|merged|unset"} with --json (one line on stdout); without it the value as text (a section as YAML), nothing when unset.',
+  },
+  {
+    command: 'unikit-ai config list [--project|--global]',
+    description: 'List the keys of the framework (read from the config template) and of the installed extensions (their `settings` in `extension.json`), plus every key a file holds that no catalog declares, with the value of each file and the value in effect. Outside a project there is no PROJECT column.',
+    flags: ['--project', '--global', '--json'],
+    outputFormat: 'Text: columns KEY, PROJECT, GLOBAL, EFFECTIVE (`<value> (<source>)`, `—` when absent); with a flag KEY and that file. --json: [{ key, type, values?, project?, global?, value, source }].',
+  },
+  {
+    command: 'unikit-ai config set <key> <value> --project|--global',
+    description: 'Write one value into the project file or the global file (exactly one flag); a value that starts with `-` goes after `--` (`config set --project <key> -- -5`). The key must be declared — by the template, or by the `settings` of an installed extension (a key of an extension not installed here is written unchecked, with the type its text has: `true`/`false`, a number, otherwise a string); the value is checked against its type (`true`/`false`, a number, one of an enum). The file changes in one place only: comments, alignment and every other value stay byte for byte. The project file must already exist (/unikit creates it); the global file and its folder are created on the first write.',
+    flags: ['--project', '--global'],
+    outputFormat: 'One line `Set <key> = <value> in <file>`.',
+  },
+  {
+    command: 'unikit-ai config unset <key> --project|--global',
+    description: 'Remove one key from the project file or the global file (exactly one flag); a section left empty goes too, and comments stay. A whole section is not removed (exit 3). The key is not checked against the catalog, so a misspelt key can be removed. A key that is not set is not an error.',
+    flags: ['--project', '--global'],
+    outputFormat: 'One line `Removed <key> from <file>` or `<key> is not set in <file>`.',
+  },
+  {
+    command: 'unikit-ai config edit [--project|--global]',
+    description: 'Edit settings in a table (one file per run); needs a terminal. In a project it asks once which file to edit (`--project` / `--global` skip the question; without `.unikit/config.yaml` it edits the global file); outside a project it edits the global file. The other file is shown read-only, and the value in effect is recomputed before saving. Arrows pick a row, Enter picks or types a value; a value can be removed from the edited file. All changes are written once, on save, by the same one-place edits as `config set`; exit without saving asks before discarding.',
+    flags: ['--project', '--global'],
+    outputFormat: 'Interactive. `Saved N change(s) to <file>` on save; the file is read again before saving, so a change made to it meanwhile is kept, and a refused or failed save keeps the changes pending. Exit 4 without a terminal, 1 when `--project` has no project file, 5 when the file to edit is not valid YAML.',
+  },
+];
+
 // --- General CLI commands ---
 
 export const GENERAL_COMMANDS: CommandEntry[] = [
@@ -137,7 +205,7 @@ export const GENERAL_COMMANDS: CommandEntry[] = [
   {
     command: 'unikit-ai update',
     description: 'Update installed skills, agents, and rules to latest version. New or missing MCP / bridge rules require a fresh choice with both stdin/stdout attached to a terminal; non-TTY runs leave them pending and saved refusals are preserved. --force does not consent to new provider rules. To update the CLI package itself, run `unikit-ai self-update`.',
-    flags: ['--force'],
+    flags: ['--force', '--install-new', '--skip-new'],
   },
   {
     command: 'unikit-ai self-update',
@@ -190,6 +258,54 @@ export function generateCliContractMarkdown(): string {
   lines.push('Genre profiles are a bundled, read-only catalog. Genres reuse the exit-code table above but only ever return codes **0** (success), **1** (not found / no `.unikit.json`), and **3** (invalid args) — there is no network (exit 2) and no migration gate (exit 8).');
   lines.push('');
   for (const cmd of GENRES_COMMANDS) {
+    lines.push(`### \`${cmd.command}\``);
+    lines.push('');
+    lines.push(cmd.description);
+    if (cmd.flags && cmd.flags.length > 0) {
+      lines.push(`Flags: ${cmd.flags.map(f => `\`${f}\``).join(', ')}`);
+    }
+    if (cmd.outputFormat) {
+      lines.push(`Output: ${cmd.outputFormat}`);
+    }
+    lines.push('');
+  }
+
+  // Engine commands
+  lines.push('## Engine Commands');
+  lines.push('');
+  lines.push('`engine set` reuses the exit-code table above but only ever returns the codes below.');
+  lines.push('');
+  lines.push('| Code | Meaning |');
+  lines.push('|------|---------|');
+  for (const entry of ENGINE_SET_EXIT_CODES) {
+    lines.push(`| ${entry.code} | ${entry.meaning} |`);
+  }
+  lines.push('');
+  for (const cmd of ENGINE_COMMANDS) {
+    lines.push(`### \`${cmd.command}\``);
+    lines.push('');
+    lines.push(cmd.description);
+    if (cmd.flags && cmd.flags.length > 0) {
+      lines.push(`Flags: ${cmd.flags.map(f => `\`${f}\``).join(', ')}`);
+    }
+    if (cmd.outputFormat) {
+      lines.push(`Output: ${cmd.outputFormat}`);
+    }
+    lines.push('');
+  }
+
+  // Config commands
+  lines.push('## Config Commands');
+  lines.push('');
+  lines.push('`config` reuses the exit-code table above but only ever returns the codes below.');
+  lines.push('');
+  lines.push('| Code | Meaning |');
+  lines.push('|------|---------|');
+  for (const entry of CONFIG_EXIT_CODES) {
+    lines.push(`| ${entry.code} | ${entry.meaning} |`);
+  }
+  lines.push('');
+  for (const cmd of CONFIG_COMMANDS) {
     lines.push(`### \`${cmd.command}\``);
     lines.push('');
     lines.push(cmd.description);

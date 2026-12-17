@@ -14,6 +14,9 @@ import {
   isMarkdownFile, stripMdExtension, renderSubagent, warnActionFailed,
 } from './shared.js';
 import { installSkillWithTransformer } from './skills.js';
+import { skillDirNameError } from '../skill-dir-name.js';
+import { SKILL_DIR_NAME_LOG_COMPONENT } from '../constants-skill-dir.js';
+import { logWarn } from '../../utils/log.js';
 
 // --- Extension skill installation ---
 
@@ -56,6 +59,13 @@ export async function removeExtensionSkills(
   const removed: string[] = [];
 
   for (const skillName of skillNames) {
+    // Same guard as `removeSkillsByName`: a name that is not one folder name would remove the skills
+    // folder or the agent's config folder (skill-dir-name.ts).
+    const nameError = skillDirNameError(skillName);
+    if (nameError) {
+      logWarn(SKILL_DIR_NAME_LOG_COMPONENT, nameError);
+      continue;
+    }
     try {
       const result = transformer.transform(skillName, '');
       if (result.flat) {

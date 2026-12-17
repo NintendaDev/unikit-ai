@@ -36,6 +36,7 @@ Building a game with AI usually breaks in the same place: the agent writes a cla
 
 - **Spec-driven development cycle** - explore the idea, plan, implement, review, verify, document. Each step reads the artifact the previous one wrote: no prompt engineering, no re-explaining the project every session, and a plan you can read and correct *before* a line is written. Predictable enough that a small model can execute a plan a large one made
 - **Almost the whole cycle, not just the code** - design the game, write the code, work in the editor. One pipeline covers all three, and a single plan can mix code tasks with editor tasks
+- **An extensible core** - UniKit AI is the core you build your studio's own harness on. Through the [extension system](docs/extensions.md) you add new skills, subagents and commands, and change the existing skills - partly, by injecting your own steps into them, or fully, by replacing them. Extend it to 3D models, UI, marketing, analytics - anything that fits a spec-driven approach. Your extensions draw on the same artifacts of the core - researches, plans, the game design, the project rules - kept in one place and linked together, so everything you add works together with what is already there
 - **Engine bridges, used to the full and checked** - the agent gets real-time feedback from the running editor through the bridges you selected (the Unity CLI and the MCP servers of the engine): console, compilation errors, test runs, editor state. Every result is read back from the editor rather than taken from the bridge's response
 - **Framework rules out of the box** - ready-made rules for engine modules and popular frameworks from the [official registry](https://github.com/NintendaDev/unikit-ai-rules). Plug in your own Git registry to carry a private rule library across projects, or generate fresh rules from your codebase on the fly
 - **Dynamic memory** - one memory for all engine frameworks instead of a separate skill per library. Core rules are always loaded, stack rules are pulled in by task context - saving tokens and keeping the context window lean
@@ -88,23 +89,35 @@ Select one or more during `unikit-ai init`. See [Agents](docs/agents.md) for age
 
 ## Installation & Quick Start
 
-```bash
-npm install -g unikit-ai    # install
-unikit-ai self-update       # later: update the CLI itself from npm
-unikit-ai update            # bring the project up to the installed CLI
-```
-
-`unikit-ai self-update` upgrades UniKit AI itself - the CLI on your machine - to the latest version on npm. `unikit-ai update` then brings the current project up to the version installed on this machine, reinstalling only what changed.
+**Install** the CLI:
 
 ```bash
-unikit-ai init              # in your game project directory
+npm install -g unikit-ai
 ```
 
-The wizard asks which AI agent you use and which game engine, configures the MCP servers, and installs the skills, subagents and engine templates.
+**Set up a project** - run in your game project directory:
+
+```bash
+unikit-ai init
+```
+
+The wizard asks which AI agent you use and which game engine, configures the MCP servers, and installs the skills (with the files of your engine) and subagents.
+
+**Update the CLI** - upgrades UniKit AI itself, the CLI on your machine, to the latest version on npm:
+
+```bash
+unikit-ai self-update
+```
+
+**Update the project** - brings the current project up to the version installed on this machine, reinstalling only what changed. Run it after `self-update`:
+
+```bash
+unikit-ai update
+```
 
 **[Context7](https://github.com/upstash/context7)** is also recommended - the agent uses it for generating framework rules and deep research of libraries and APIs.
 
-Then open your AI agent and start working. Give `/unikit` a couple of sentences about your game - what it is and how it plays:
+**Start working** - open your AI agent and give `/unikit` a couple of sentences about your game, what it is and how it plays:
 
 ```
 /unikit A 2D top-down roguelike shooter for PC. The player clears
@@ -326,9 +339,9 @@ UniKit AI works alongside any other AI framework - it uses its own config direct
 | [Game-Design Module](docs/gamedesign.md)        | Game design authoring and genre profiles                 |
 | [Dynamic Memory](docs/dynamic-memory.md)        | Core and stack rules, the memory pipeline                |
 | [Memory & Skill Evolution](docs/evolve.md)      | How fix patches turn into rules                          |
-| [Configuration](docs/configuration.md)          | Project config, MCP servers, project structure           |
+| [Configuration](docs/configuration.md)          | Project and global settings, `config`, `engine set`, MCP |
 | [Rules Registry](docs/rules-registry.md)        | Remote rules registry and its CLI commands               |
-| [Extensions](docs/extensions.md)                | Third-party skills, injections, MCP servers              |
+| [Extensions](docs/extensions.md)                | Third-party skills, engine files, settings, injections   |
 
 ---
 

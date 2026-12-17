@@ -7,11 +7,10 @@
 import path from 'path';
 import { createHash } from 'crypto';
 import {
-  getEngineTemplatesDir, listFilesRecursive, readFileBuffer,
+  listFilesRecursive, readFileBuffer,
   fileExists, hashDirectory, hashFile,
 } from '../../utils/fs.js';
 import { getAgentConfig } from '../agents.js';
-import { getEngineConfig } from '../engines.js';
 import type { ServerSelection } from '../bridges/selection.js';
 import { getTransformer } from '../transformer.js';
 import { logInfo } from '../../utils/log.js';
@@ -143,6 +142,7 @@ export async function hashInstalledSkill(paths: ResolvedSkillPaths): Promise<str
     },
   ];
 
+  // ADR-0001: a flat agent needs the same engine-file path selection here (no flat agent exists).
   const sourceRefs = await listFilesRecursive(paths.sourceRefsDir);
   for (const sourceRef of sourceRefs) {
     const relPath = path.relative(paths.sourceRefsDir, sourceRef).replaceAll('\\', '/');
@@ -255,26 +255,10 @@ export async function computeSourceHashWithTemplate(
   combined.update(`agent:${agentId}`);
   combined.update(profileComponent);
   combined.update(mcpComponent);
-  // Before any early return below: most skills have no engine template, so a component added after
-  // them would never reach the hash. Empty for an agent whose transformer rewrites nothing.
+  // Engine files live inside the skill directory, so `hashDirectory` already covers every engine
+  // variant. Empty for an agent whose transformer rewrites nothing.
   if (transformComponent !== '') combined.update(transformComponent);
   logInfo('installer', `[hash] agent=${agentId} engine=${engineId} ${profileComponent} ${mcpComponent} ${transformComponent || `${TRANSFORM_HASH_TAG}:none`} skill=${skillName}`);
-
-  let engineConfig;
-  try {
-    engineConfig = getEngineConfig(engineId);
-  } catch {
-    return combined.digest('hex');
-  }
-
-  const templateFilename = engineConfig.skillTemplates[skillName];
-  if (!templateFilename) return combined.digest('hex');
-
-  const templatePath = path.join(getEngineTemplatesDir(), 'skills', skillName, templateFilename);
-  const templateHash = await hashFile(templatePath);
-  if (!templateHash) return combined.digest('hex');
-
-  combined.update(templateHash);
 
   return combined.digest('hex');
 }

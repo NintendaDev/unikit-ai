@@ -33,6 +33,8 @@ allowed-tools:
   - Agent
   - Skill
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: false
 user-invocable: true
 metadata:
@@ -51,6 +53,8 @@ Four modes:
 - **Ultra** — full mode plus one deeply specified file per phase, for later execution by a smaller model. **User-named, never model-inferred**: it runs because the user asked for an ultra plan, never because the feature looks big — except in a merge plan, where the mode question offers it, and in a set of two or more experiment cards, where the mode question recommends it
 - **Add** — modify/extend an existing plan without creating a branch
 
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
+
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
 ## Language Awareness — BLOCKING PRE-REQUISITE
@@ -66,7 +70,7 @@ Do not announce, confirm, or mention the language setting.
 ## Subagent launches
 
 **Subagent arguments.** Before the first subagent you launch, read `.unikit/system/subagent-arguments.md`
-and `.unikit/config.yaml` once and settle the model and effort of every launch as that file says.
+once and settle the model and effort of every launch as that file says.
 Keys: `subagents.model.{{agent_id}}.<role>`, `subagents.effort.{{agent_id}}.<role>`;
 built-in model of a reader and a validator: `"{{agent_model_default}}"`, of an executor: none.
 If the file cannot be read, print
@@ -123,7 +127,7 @@ Ultra is **user-named, never model-inferred**. Rule 5 recognises the request whe
 
 **An experiment request** — the text asks the planner for an experiment plan, in any phrasing or language: "experiment plan", "experimental plan", "plan an experiment", "plan the experimental branch", "экспериментальный план". It may stand beside any mode word. The wording and the verb that carried it are stripped; what is left is the **source** — a description, a path, a game-design research named by path or in words ("the latest game-design research"), cards, or nothing (then the conversation itself). Load `{{skills_dir}}/{{self_name}}/references/experiment-plan.md` and `{{skills_dir}}/{{self_name}}/references/experiment-source.md`: the second owns every source that is not a card. Like ultra, the request is never inferred — a feature that is about experiments (an A/B switch, an experiment framework) and the bare word in a description are an ordinary plan. Cards named in the same request keep the route of **An experiment input**. `add` mode ignores the wording. Missing or unreadable `experiment-source.md` → `WARN [experiment] experiment-source reference missing — planning an ordinary plan from the description; run unikit-ai update`.
 
-`--base <branch>` — the branch to create the feature branch from (full mode only). `--base` flag overrides `git.base_branch` from config. Priority: `--base` flag > `git.base_branch` from `.unikit/config.yaml` > fallback `main`.
+`--base <branch>` — the branch to create the feature branch from (full mode only). `--base` flag overrides `git.base_branch` from config. Priority: `--base` flag > `git.base_branch` (**Config reads.**) > fallback `main`.
 
 ## Workflow
 
@@ -137,7 +141,7 @@ Initialize flags: `research_pre_linked = false`, `research_linked = false`, `des
 
 ### Step 0.1: Resolve Git State
 
-Do **not** auto-run `git init`. Read the git keys from `.unikit/config.yaml`:
+Do **not** auto-run `git init`. Read the `git` section (**Config reads.**):
 
 - `git.enabled: false` → no branch commands; a full-mode plan goes to `.unikit/code/plans/<slug>/`
 - `git.base_branch` → the target branch for diffs and merge guidance (default: the detected branch or `main`)
@@ -222,7 +226,7 @@ Silently load the project knowledge base before any exploration — do not narra
 
    Absence never switches a task to `⏸️ MANUAL`, never suppresses an `Editor:` field, and never disables an engine bridge (`.unikit/system/dev-principles.md` → **A9 · no rules ≠ no rights**).
 
-7. **`.unikit/config.yaml` → `testing.plan.checkpoints`** — the test-run placement policy, resolved per mode by `mode-full.md` / `mode-fast.md` / `mode-ultra.md`; here it is only read. File or key absent → the mode file's default, silently.
+7. **`testing.plan.checkpoints`** (**Config reads.**) — the test-run placement policy, resolved per mode by `mode-full.md` / `mode-fast.md` / `mode-ultra.md`; here it is only read. File or key absent → the mode file's default, silently.
 
 #### Patches (learning from past fixes)
 
@@ -329,7 +333,7 @@ Before exploring code, check if `/unikit-explore` has produced relevant research
 
 1. Read `.unikit/code/researches/INDEX.md` by the **Research index** rule of Step 0.2; ordinary discovery stays active-only.
 
-2. Read `workflow.research_relevance_days` from `.unikit/config.yaml` (default: `7`).
+2. Read `workflow.research_relevance_days` (**Config reads.**; default: `7`).
 
 3. **Filter** entries by three criteria:
    - `Updated` is within `research_relevance_days` from today. The age key is `Updated`, never `Created`.

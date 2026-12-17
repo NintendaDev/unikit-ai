@@ -25,6 +25,8 @@ allowed-tools:
   - Bash(git diff *)
   - Bash(git status *)
   - AskUserQuestion
+  - Bash(unikit-ai config get *)
+  - PowerShell(unikit-ai config get *)
 disable-model-invocation: false
 user-invocable: true
 metadata:
@@ -63,6 +65,8 @@ closing Phase 3 (the `apply-phase3` sentinel) they are suppressed, so
 Verification is **offline and reproducible**: no web research, no expert judgment,
 no LLM guessing where a grep will do. The same inputs always yield the same result
 (idempotent).
+
+**Config reads.** Read every value of `.unikit/config.yaml` as `.unikit/system/config-read.md` says: with `unikit-ai config get <key> --json`, a section at a time, never by opening the file. If that file cannot be read, still run the command; if the command is unavailable, read `.unikit/config.yaml` and print `WARN [config] unikit-ai config unavailable — read the project file only`.
 
 **User questions.** Right before your first question to the user, not earlier, read `.unikit/system/user-questions.md` once and ask every question as it says, with the question tool of your agent (`AskUserQuestion`). If the file cannot be read, print `WARN [questions] user-questions contract missing — asking with the question tool` and still ask with that tool, the recommended option first.
 
