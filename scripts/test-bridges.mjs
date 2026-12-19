@@ -1288,7 +1288,7 @@ await group('BR-2d', async () => {
 // keep a later edit from walking back to a shape nobody measured.
 
 const UNITY_CLI_CARD = 'engine-bridges/unity/unity-cli.json';
-const MIN_CARD_CHECKS = 52;
+const MIN_CARD_CHECKS = 54;
 
 await group('BR-2c', async () => {
     const { parseMcpServerEntry } = await dist('core/mcp-schema.js');
@@ -1378,6 +1378,8 @@ await group('BR-2c', async () => {
     check(noteHas('compile', 'one line of text'), 'a note keeps the compile form because --wait gives the errors as one line of text');
     check(noteHas('starts slowly'), 'a note says that a large suite starts slowly');
     check(noteHas('mayReloadDomain', 'ready form'), 'a note sends a command whose schema may reload the domain to the ready form');
+    check(noteHas('assembly definition', 'compilationFailed false', 'judge by failed'), 'a note says that an assembly definition that stops a compile answers compilationFailed false with message-only errors, so failed is the verdict');
+    check(noteHas('refusal of the editor', 'under --wait', 'INVALID_COMMAND_ARGS', 'no error code'), 'the note on refusals says that under --wait a refusal of the editor arrives as an envelope with INVALID_COMMAND_ARGS');
     const skillVerbs = raw['allowed-tools']?.skills ?? {};
     check(['unikit-execute', 'unikit-implement', 'unikit-fix', 'unikit-verify', 'unikit-bridge-audit'].every(skill => (skillVerbs[skill] ?? []).includes('wait'))
         && !(skillVerbs.unikit ?? []).includes('wait') && !(skillVerbs['unikit-plan'] ?? []).includes('wait'),
