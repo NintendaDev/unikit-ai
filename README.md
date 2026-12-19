@@ -30,7 +30,7 @@
 
 > **The AI Development Pipeline for Games: design, code, and the engine editor**
 
-Building a game with AI usually breaks in the same place: the agent writes a class, and then stops. The design lives in someone's head, the scene lives in the editor, and neither is something a prompt can reach. UniKit AI closes that gap - it authors the **game design**, plans and writes the **code** against a memory of your engine and stack, and carries the same plan into the **engine editor** through the engine bridges - the engine's MCP servers and, for Unity, the Unity CLI. An engineered pipeline instead of vibe-coded prompts.
+UniKit AI is a complete harness for building games with AI coding agents - one harness for all of them, so a single project can be run from different agents with the same workflow. It takes the project through one engineering pipeline: **game design**, spec-driven **code** and work in the **engine editor**. With extensions you can adapt the framework to your studio or to a specific project.
 
 ## Why UniKit AI?
 
@@ -62,7 +62,7 @@ Each engine ships one or more bridges to the editor - MCP servers and, for Unity
 
 | Engine                 | Engine bridges (default order)                                                                                                                                                                                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unity                  | [Unity CLI](https://docs.unity.com/en-us/unity-cli) (Unity 6000.0+, with the `com.unity.pipeline` package) · [Unity Biome CLI](https://github.com/german-krasnikov/unity-biome-mcp) (Unity 6000.0+, `ubiome` 3.0.3+) · [Unity Biome MCP](https://github.com/german-krasnikov/unity-biome-mcp) (Unity 6000.0+) · [Coplay Unity MCP](https://github.com/CoplayDev/unity-mcp) (Unity 2021.3 LTS+)                                                                                                                    |
+| Unity                  | [Unity CLI](https://docs.unity.com/en-us/unity-cli) (Unity 6000.0+, `unity` 1.4.0+, with the `com.unity.pipeline` package 1.2.0+) · [Unity Biome CLI](https://github.com/german-krasnikov/unity-biome-mcp) (Unity 6000.0+, `ubiome` 3.0.3+) · [Unity Biome MCP](https://github.com/german-krasnikov/unity-biome-mcp) (Unity 6000.0+) · [Coplay Unity MCP](https://github.com/CoplayDev/unity-mcp) (Unity 2021.3 LTS+)                                                                                                                    |
 | Godot 4 / Godot 4 .NET | [Fennara Godot AI](https://github.com/fennaraOfficial/fennara-godot-ai) - free (Godot 4.5+) · [GDAI Godot MCP](https://github.com/3ddelano/gdai-mcp-plugin-godot) - paid (Godot 4.1+) · [Coding-Solo Godot MCP](https://github.com/Coding-Solo/godot-mcp) - free (no declared minimum) |
 | Unreal Engine 5        | [ChiR24 Unreal MCP](https://github.com/ChiR24/Unreal_mcp) (Unreal Engine 5.0+)                                                                                                                                                                                                          |
 

@@ -13473,6 +13473,25 @@ else
 fi
 
 # ─────────────────────────────────────────────
+# Part 7f16: the bridge re-measure script (scripts/test-bridge-remeasure.mjs)
+# Snapshots, diffs and the name check of scripts/bridge-remeasure/ on trimmed snapshots of 2026-12-19 (BRM-1…BRM-14).
+# ─────────────────────────────────────────────
+echo -e "\n${BOLD}Part 7f16: bridge re-measure script behaviour${NC}"
+
+set +e
+BRIDGE_REMEASURE_OUTPUT=$(node "$ROOT_DIR/scripts/test-bridge-remeasure.mjs" 2>&1)
+BRIDGE_REMEASURE_EXIT=$?
+set -e
+
+if [[ $BRIDGE_REMEASURE_EXIT -eq 0 ]]; then
+    pass "Bridge re-measure script behaviour (BRM-1…BRM-14)"
+    echo "$BRIDGE_REMEASURE_OUTPUT" | tail -1 | sed 's/^/    /'
+else
+    fail "Bridge re-measure script behaviour (BRM-1…BRM-14)"
+    echo "$BRIDGE_REMEASURE_OUTPUT" | sed 's/^/      /'
+fi
+
+# ─────────────────────────────────────────────
 # Part 7g: validate <!-- unikit:agents --> markers in skills/subagents
 # ─────────────────────────────────────────────
 echo -e "\n${BOLD}Part 7g: agent-marker validation${NC}"

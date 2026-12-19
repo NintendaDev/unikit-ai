@@ -1072,19 +1072,30 @@ await group('UT-2', async () => {
     report('UT-2', 'the Unity CLI Check table keeps the rows for a timed-out test call and for reading a test answer whole', UT_CHECK_ROWS.length, violations);
 });
 
-// ── UT-3: the Unity CLI tree follows the measurements of 2026-11-29 (CLI 1.1.0) and 2026-12-05 (CLI 1.3.0) ──
+// ── UT-3: the Unity CLI tree follows the measurement of 2026-12-19 (CLI 1.4.0, package 1.2.0) ──
 //
-// A test run on an unsaved scene opens a modal save dialog that holds every call until its timeout; left
-// unanswered it held every call until a person answered (2026-12-05, 13 minutes) or the run cancelled itself
-// (2026-11-29, about 90 seconds), so the row names both and promises neither; a read queued behind a run, or made
-// right after it answered, can describe the temporary scene of the test runner; a queued call waits as long as its
-// own timeout allows, nothing refuses it after a minute; the compile answer did not lag behind; a filter that
-// matches no test is refused. A file of the tree that is missing is a violation, not a skip.
+// Package 1.1.0 and later refuse a scene opened or created over an unsaved one (exit 6, nothing changed) and a test
+// run with unsaved scenes (exit 2, no test runs): the modal save dialog measured on 2026-11-29 and 2026-12-05 is gone,
+// and so are both of its outcomes (a person answering after 13 minutes, a run that cancelled itself), which the tree
+// must no longer promise. The dry run of a creation answers success over unsaved scenes. A failed run waited for by
+// the CLI answers an unknown error with no test in it; a call that meets the domain reload of a play mode change
+// answers a lost connection after it ran; a package that observes test runs logs errors of its own; a queue of calls
+// is not isolation (a compile of one client ended another client's queued run). Still pinned from 2026-11-29: the
+// temporary scene of the test runner, the lane that lets a queued call wait as long as its own timeout allows, the
+// compile answer that does not lag, and the filter that matches nothing. A file of the tree that is missing is a
+// violation, not a skip.
 
-const UT3_SCENE4_PHRASES = ['modal save dialog', 'until a person answers', 'cancel itself', "the user's answer"];
-// The wording of 2026-11-29 that promised the cancel; a row that still says it tells the agent to wait for it.
-const UT3_SCENE4_RETIRED = 'the run cancels itself';
-const UT3_SCENE5_AFTER_RUN = 'right after the run answered';
+const UT3_RETIRED = ['Scene(s) Have Been Modified', 'modal save dialog', 'cancel itself', 'until a person answers'];
+const UT3_ROWS = [
+    { id: 'scene-2', area: 'scene', phrases: ['refuses and changes nothing', 'dry run', "the user's answer"], retired: ['neither asks nor warns'] },
+    { id: 'scene-4', area: 'scene', phrases: ["the user's answer", 'is refused and no test runs'], retired: [] },
+    { id: 'scene-5', area: 'scene', phrases: ['temporary scene', 'right after the run answered'], retired: [] },
+    { id: 'console-2', area: 'console', phrases: ['observe test runs'], retired: [] },
+    { id: 'transport-3', area: 'transport', phrases: ['unknown error', 'from the status of the run'], retired: [] },
+    { id: 'transport-4', area: 'transport', phrases: ['lost connection', 'the state was read'], retired: [] },
+];
+const UT3_LANE = ['as long as its own timeout allows', 'A queue is not isolation', 'ends that run with an error'];
+const UT3_TESTS_ROW = ['matches nothing', 'is refused and no test runs', 'from the status of the run'];
 
 await group('UT-3', async () => {
     const violations = [];
@@ -1115,47 +1126,54 @@ await group('UT-3', async () => {
 
     if (index !== null) {
         const rows = index.split('\n').map(tableCells).filter((cells) => cells !== null);
-        scanned++;
-        const scene4 = rows.find((cells) => cells[0] === 'scene-4');
-        if (scene4 === undefined) violations.push(`${indexFile}: no Check row scene-4`);
-        else {
-            for (const phrase of UT3_SCENE4_PHRASES) {
-                if (!(scene4[2] ?? '').includes(phrase)) violations.push(`${indexFile}: scene-4 lost "${phrase}"`);
+        for (const wanted of UT3_ROWS) {
+            scanned++;
+            const row = rows.find((cells) => cells[0] === wanted.id);
+            if (row === undefined) { violations.push(`${indexFile}: no Check row ${wanted.id}`); continue; }
+            if (row[1] !== wanted.area) violations.push(`${indexFile}: ${wanted.id} is filed under "${row[1]}", expected "${wanted.area}"`);
+            for (const phrase of wanted.phrases) {
+                if (!(row[2] ?? '').includes(phrase)) violations.push(`${indexFile}: ${wanted.id} lost "${phrase}"`);
             }
-            if ((scene4[2] ?? '').includes(UT3_SCENE4_RETIRED)) violations.push(`${indexFile}: scene-4 still promises that "${UT3_SCENE4_RETIRED}"`);
-        }
-        scanned++;
-        const scene5 = rows.find((cells) => cells[0] === 'scene-5');
-        if (scene5 === undefined) violations.push(`${indexFile}: no Check row scene-5 (a read queued behind a test run)`);
-        else {
-            if (scene5[1] !== 'scene') violations.push(`${indexFile}: scene-5 is filed under "${scene5[1]}", expected "scene"`);
-            if (!(scene5[2] ?? '').includes('temporary scene')) violations.push(`${indexFile}: scene-5 lost "temporary scene"`);
-            if (!(scene5[2] ?? '').includes(UT3_SCENE5_AFTER_RUN)) violations.push(`${indexFile}: scene-5 lost the read made "${UT3_SCENE5_AFTER_RUN}"`);
+            for (const phrase of wanted.retired) {
+                if ((row[2] ?? '').includes(phrase)) violations.push(`${indexFile}: ${wanted.id} still says "${phrase}"`);
+            }
         }
         scanned++;
         const lane = sectionOf(index, '## Lane');
         if (lane === null) violations.push(`${indexFile}: no ## Lane section`);
         else {
-            if (!lane.includes('as long as its own timeout allows')) violations.push(`${indexFile}: ## Lane lost "as long as its own timeout allows"`);
+            for (const phrase of UT3_LANE) {
+                if (!lane.includes(phrase)) violations.push(`${indexFile}: ## Lane lost "${phrase}"`);
+            }
             if (lane.includes('more than a minute')) violations.push(`${indexFile}: ## Lane still refuses a call after "more than a minute"`);
         }
         scanned++;
         const irreversible = sectionOf(index, '## Irreversible');
         if (irreversible === null) violations.push(`${indexFile}: no ## Irreversible section`);
-        else if (!irreversible.includes('a test run on an unsaved scene')) violations.push(`${indexFile}: ## Irreversible lost "a test run on an unsaved scene"`);
+        else {
+            if (irreversible.includes('a test run on an unsaved scene')) violations.push(`${indexFile}: ## Irreversible still names "a test run on an unsaved scene" (package 1.1.0 and later refuse that run)`);
+            if (!irreversible.includes('over its file')) violations.push(`${indexFile}: ## Irreversible lost "over its file" (a save writes every unsaved change of a scene)`);
+        }
     }
     for (const [file, text] of [[indexFile, index], [verificationFile, verification]]) {
         if (text === null) continue;
         scanned++;
         if (text.includes('lags one compile behind')) violations.push(`${file}: still says the compilation-failed field "lags one compile behind"`);
+        for (const phrase of UT3_RETIRED) {
+            if (text.includes(phrase)) violations.push(`${file}: still says "${phrase}" (package 1.1.0 and later refuse the run; no save dialog opens)`);
+        }
     }
     if (verification !== null) {
         scanned++;
         const tests = verification.split('\n').filter((line) => line.startsWith('| tests |'));
         if (tests.length !== 1) violations.push(`${verificationFile}: ${tests.length} rows start with "| tests |", expected exactly one`);
-        else if (!tests[0].includes('matches nothing')) violations.push(`${verificationFile}: the tests row lost "matches nothing"`);
+        else {
+            for (const phrase of UT3_TESTS_ROW) {
+                if (!tests[0].includes(phrase)) violations.push(`${verificationFile}: the tests row lost "${phrase}"`);
+            }
+        }
     }
-    report('UT-3', 'the Unity CLI tree follows the measurements of 2026-11-29 and 2026-12-05: the unsaved-scene dialog with both outcomes, the temporary scene, the lane, the compile answer, the empty filter', scanned, violations);
+    report('UT-3', 'the Unity CLI tree follows the measurement of 2026-12-19: refusals on unsaved scenes and no save dialog, the lost failures of a waited run, the lost connection of a reload, the observers of test runs, a queue that does not isolate', scanned, violations);
 });
 
 // ── BR-2b: the cli kind stays inside the points of the adapter ───────────────
@@ -1259,17 +1277,18 @@ await group('BR-2d', async () => {
 
 // ── BR-2c: the Unity CLI card keeps the forms that were measured, not the ones that were documented ──
 //
-// Measured on CLI 1.1.0 and package 1.0.1 on 2026-11-29, the floors of the card, and also tested on
-// CLI 1.3.0 on 2026-12-05 without moving them. The whole-catalog
-// command of the early betas is gone (1.0.0-beta.15), so the planner lists the catalog through
-// `command --detail compact` and holds that grant and no broader one. A tsv listing with --quiet keeps
-// its rows and gets a header built by the CLI; the call form asks for json, because ndjson with --quiet
-// answers a failure with data: null; the package is installed and upgraded with --no-skill, or the CLI
-// installs its own skill for the agent. The package probe reads a project file (`pipeline list` takes
-// no project path). These checks keep a later edit from walking back to a shape nobody measured.
+// Measured on CLI 1.4.0 and package 1.2.0 on 2026-12-19; the floors moved there from CLI 1.1.0 and package 1.0.1
+// because the card now needs what the older versions lack (ADR-0001 of that measurement): the ready form is
+// `unity wait ready`, test runs wait through `--wait`, and an unsaved scene refuses a run instead of opening a save
+// dialog. The whole-catalog command of the early betas is gone (1.0.0-beta.15), so the planner lists the catalog
+// through `command --detail compact` and holds that grant and no broader one. A tsv listing with --quiet keeps its rows
+// and gets a header built by the CLI; the call form asks for json, because ndjson with --quiet answers a failure with
+// data: null; the package is installed and upgraded with --no-skill, or the CLI installs its own skill into the agent
+// folders of the project. The package probe reads a project file (`pipeline list` takes no project path). These checks
+// keep a later edit from walking back to a shape nobody measured.
 
 const UNITY_CLI_CARD = 'engine-bridges/unity/unity-cli.json';
-const MIN_CARD_CHECKS = 38;
+const MIN_CARD_CHECKS = 54;
 
 await group('BR-2c', async () => {
     const { parseMcpServerEntry } = await dist('core/mcp-schema.js');
@@ -1293,8 +1312,7 @@ await group('BR-2c', async () => {
     check(forms.filter(([key]) => key !== 'version').every(([, form]) => form.includes('--project-path')), 'every form but the version probe carries --project-path');
     check(cli.shells.every(shell => shell === 'Bash' || shell === 'PowerShell'), 'the shells are Bash and PowerShell only');
     check(semver.valid(requires?.cli) !== null && semver.valid(requires?.package) !== null, 'the floors of the CLI and the package are full versions');
-    check(semver.valid(requires?.cli) !== null && semver.valid(requires?.package) !== null
-        && semver.gte(requires.cli, '1.1.0') && semver.gte(requires.package, '1.0.1'), 'the floors are the measured versions (CLI 1.1.0, package 1.0.1)');
+    check(semver.valid(requires?.cli) !== null && semver.valid(requires?.package) !== null && semver.gte(requires.cli, '1.4.0') && semver.gte(requires.package, '1.2.0'), 'the floors are the measured versions (CLI 1.4.0, package 1.2.0)');
     check(detect?.binary === cli.binary, 'the detected binary is the called binary');
 
     const verbs = Object.values(raw['allowed-tools']?.skills ?? {}).flat();
@@ -1306,7 +1324,7 @@ await group('BR-2c', async () => {
     check(tsvForms.length > 0 && tsvForms.every(([, form]) => form.includes('--quiet')), 'every tsv form carries --quiet (the CLI builds the table with a header, stderr stays empty)');
     check(cli.forms.groups?.includes('--detail groups') === true && cli.forms.group !== undefined && !cli.forms.group.includes('--detail'), 'groups lists with --detail groups, group lists without --detail');
     check(cli.forms.compile?.includes('--timeout') === true && !cli.forms.compile.includes('--strict'), 'compile takes --timeout and not --strict');
-    check(cli.forms.ready?.includes('--until-ready') === true, 'ready waits with --until-ready');
+    check(cli.forms.ready?.startsWith('unity wait ready ') === true && cli.forms.ready.includes('--timeout') && !cli.forms.ready.includes('--until-ready'), 'ready waits with unity wait ready and its own --timeout (CLI 1.4.0), not status --until-ready');
     check(cli.probes?.package !== undefined && !path.isAbsolute(cli.probes.package.file) && !cli.forms.status?.includes('pipeline list'), 'the package version is read from a project file, not asked of a command');
     check(typeof cli.forms.list === 'string' && cli.forms.list.startsWith('unity command --detail compact ')
         && cli.forms.list.includes('--format tsv') && cli.forms.list.includes('--quiet'), 'the planner has a whole-catalog listing form that begins with the words of its grant');
@@ -1333,22 +1351,45 @@ await group('BR-2c', async () => {
     check(noteHas('Did you mean'), 'a note says that a parameter is written as its schema names it (another spelling is refused with exit 2)');
     check(noteHas('does not accept the form'), 'a note says what exit 2 of a listing means (the card does not fit the installed CLI)');
     check(noteHas('an error for the available when row'), 'a note says that STATUS_PIPELINE_LOAD_PENDING with exit 0 is an error for the available when row');
-    check(noteHas('Measured on CLI 1.1.0 and package 1.0.1', 'detail parameter'), 'a note names the measured versions and asks to list the commands with a detail parameter again');
+    check(noteHas('Measured on CLI 1.4.0 and package 1.2.0', 'detail parameter'), 'a note names the measured versions and asks to list the commands with a detail parameter again');
     check(!notes.some(note => note.includes('Never put --quiet') || note.includes('names no --format')), 'no note keeps the facts of the early betas (no --quiet on tsv, the summary-line default)');
-    // 2026-12-05, CLI 1.3.0 with package 1.0.1: the floors stay (the forms answer as on 1.1.0); a call held by a
-    // modal dialog answers exit 18 with an envelope on stdout; while the dialog stays the status form answers
-    // exit 12 STATUS_ALL_UNREACHABLE and only a short call names the dialog; an unanswered dialog of a test run
-    // held the editor for 13 minutes where on 2026-11-29 the run cancelled itself, so nothing waits for the cancel.
-    check(noteHas('Also tested on CLI 1.3.0'), 'a note says that the bridge was also tested on CLI 1.3.0');
+    // 2026-12-05, CLI 1.3.0 with package 1.0.1, still valid on CLI 1.4.0 by the changelog: a call held by a modal dialog answers exit 18 with an envelope on stdout; while the dialog stays the status form answers exit 12 STATUS_ALL_UNREACHABLE and only a short call names the dialog. The notes say which of them were measured on the old versions.
+    check(noteHas('measured on CLI 1.1.0 and 1.3.0 with package 1.0.1'), 'a note says which notes keep the measurement of CLI 1.1.0 and 1.3.0 with package 1.0.1');
     check(noteHas('exit 18', 'an envelope on stdout', 'EDITOR_BLOCKED_BY_DIALOG'), 'a note says that a call held by a modal dialog answers exit 18 with an envelope on stdout');
     check(noteHas('STATUS_ALL_UNREACHABLE', 'short call'), 'a note says that the status form answers STATUS_ALL_UNREACHABLE while a dialog stays and that a short call names it');
-    check(noteHas('never wait for the cancel'), 'a note says that nothing waits for an unanswered test run to cancel itself');
+    check(!notes.some(note => note.includes('Scene(s) Have Been Modified') || note.includes('cancel itself')), 'no note keeps the save dialog of a test run on an unsaved scene (package 1.1.0 and later refuse the run)');
     check(typeof cli.availabilityCheck === 'string' && cli.availabilityCheck.includes('exit 12') && cli.availabilityCheck.includes('EDITOR_BLOCKED_BY_DIALOG'),
         'the card tells a held editor from a missing one before the bridge is taken for unavailable (cli.availabilityCheck: exit 12, then EDITOR_BLOCKED_BY_DIALOG)');
+    // 2026-12-19, CLI 1.4.0 with package 1.2.0: tests wait through --wait; a timeout names the operation and the run goes
+    // on; a failed run loses its tests (COMMAND_FAILED, Unknown error) until test status --detail failures reads them; an
+    // unsaved scene refuses the run with exit 2; a call that meets the reload of a play mode change answers
+    // EDITOR_CONNECTION_LOST after it ran; EDITOR_BUSY comes from the changelog only; the CLI prints its own messages in
+    // the language of the system; an upgraded package runs only after a refresh; package 1.2.0 spells parameters with
+    // hyphens; the compile form stays (--wait gives the errors as text); a large suite starts slowly; mayReloadDomain asks
+    // for the ready form; the executors and the audit wait, /unikit and the planner do not.
+    check(noteHas('--wait', 'WAIT_TIMEOUT', 'unity wait operation'), 'a note runs tests under --wait and follows a run that outlived it by its operation id');
+    check(noteHas('COMMAND_FAILED', 'Unknown error', '--detail failures'), 'a note says that a failed run under --wait loses its tests and that test status --detail failures reads them');
+    check(noteHas('refuses the run with exit 2', "the user's answer"), 'a note says that an unsaved scene refuses a test run with exit 2 and leaves the scene to the user');
+    check(noteHas('EDITOR_CONNECTION_LOST', 'read the state'), 'a note says that a lost connection during a reload can hide a call that ran');
+    check(noteHas('EDITOR_BUSY', 'not reproduced'), 'a note names exit 17 EDITOR_BUSY as a changelog fact that was not reproduced');
+    check(noteHas('language of the system'), 'a note tells the cases apart by the exit and the code, not by the localized wording of the CLI');
+    check(noteHas('old package', 'catalog'), 'a note says that an editor not refreshed after an upgrade answers ready on the old package, and that the catalog tells');
+    check(noteHas('package 1.2.0 spells every name with hyphens'), 'a note names the parameter spelling of package 1.2.0');
+    check(noteHas('compile', 'one line of text'), 'a note keeps the compile form because --wait gives the errors as one line of text');
+    check(noteHas('starts slowly'), 'a note says that a large suite starts slowly');
+    check(noteHas('mayReloadDomain', 'ready form'), 'a note sends a command whose schema may reload the domain to the ready form');
+    check(noteHas('assembly definition', 'compilationFailed false', 'judge by failed'), 'a note says that an assembly definition that stops a compile answers compilationFailed false with message-only errors, so failed is the verdict');
+    check(noteHas('refusal of the editor', 'under --wait', 'INVALID_COMMAND_ARGS', 'no error code'), 'the note on refusals says that under --wait a refusal of the editor arrives as an envelope with INVALID_COMMAND_ARGS');
+    const skillVerbs = raw['allowed-tools']?.skills ?? {};
+    check(['unikit-execute', 'unikit-implement', 'unikit-fix', 'unikit-verify', 'unikit-bridge-audit'].every(skill => (skillVerbs[skill] ?? []).includes('wait'))
+        && !(skillVerbs.unikit ?? []).includes('wait') && !(skillVerbs['unikit-plan'] ?? []).includes('wait'),
+        'the executors and the audit hold the wait verb (the ready form, wait operation), /unikit and the planner do not');
     const setupRuns = (entry.setup ?? []).map(line => line.run);
     const pipelineRuns = setupRuns.filter(run => run.includes('pipeline install') || run.includes('pipeline upgrade'));
     check(setupRuns.some(run => run.includes('pipeline install')) && setupRuns.some(run => run.includes('pipeline upgrade'))
         && pipelineRuns.every(run => run.includes('--no-skill')), 'the setup lines install and upgrade the package with --no-skill');
+    check(setupRuns.some(run => run.includes('com.unity.test-framework')), 'a setup line says that the test commands need com.unity.test-framework (package 1.2.0 no longer brings it)');
+    check(setupRuns.some(run => run.includes('1.4.0 or later') && run.includes('unity self-update')), 'the setup line of the CLI asks for 1.4.0 or later and names unity self-update');
     check(scanned >= MIN_CARD_CHECKS, `only ${scanned} checks ran, expected at least ${MIN_CARD_CHECKS}`);
 
     report('BR-2c', 'the Unity CLI card keeps the measured forms', scanned, violations);
@@ -1751,7 +1792,7 @@ await group('BR-D', async () => {
             [...wizard.defaultBridgeIds(choices)], ['unity-cli']);
 
         const both = summary.getBridgeSetupLines(discovered, ['unity-biome-mcp', 'unity-cli'], high);
-        assertEq('BR-D6', 'the CLI block opens with its floors', both[0].startsWith('Unity CLI') && both[0].includes('requires: CLI >= 1.1.0; package >= 1.0.1; engine >= 6000.0'), true);
+        assertEq('BR-D6', 'the CLI block opens with its floors', both[0].startsWith('Unity CLI') && both[0].includes('requires: CLI >= 1.4.0; package >= 1.2.0; engine >= 6000.0'), true);
         assertEq('BR-D6', 'the three setup lines follow, with who performs each',
             both.slice(1, 4).map(line => /^\s*(\[[a-z ]+\])/.exec(line)?.[1]), ['[you]', '[asks first]', '[you]']);
         assertEq('BR-D6', 'the project slot is filled with the root only when it is an engine project',
@@ -1814,7 +1855,7 @@ await group('BR-3c', async () => {
     assertEq('BR-3c', 'every form that addresses a project carries --project-path',
         rows.filter(row => /^\| (call|catalog [a-z]+|schema of one command|compile|status|ready) \|/.test(row)).every(row => row.includes('--project-path')), true);
     assertEq('BR-3c', 'the floor names the CLI, the package and the engine',
-        rows.includes('| floor | CLI >= 1.1.0; package >= 1.0.1; engine >= 6000.0 |'), true);
+        rows.includes('| floor | CLI >= 1.4.0; package >= 1.2.0; engine >= 6000.0 |'), true);
     const packageProbe = rowOf(rows, 'probe package');
     assertEq('BR-3c', 'the package probe reads Packages/packages-lock.json and falls back to Packages/manifest.json',
         [packageProbe.includes('read `Packages/packages-lock.json`'), packageProbe.includes('read `Packages/manifest.json`'), /\bunity\s/.test(packageProbe)], [true, true, false]);
