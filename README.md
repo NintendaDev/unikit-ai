@@ -30,7 +30,7 @@
 
 > **The AI Development Pipeline for Games: design, code, and the engine editor**
 
-Building a game with AI usually breaks in the same place: the agent writes a class, and then stops. The design lives in someone's head, the scene lives in the editor, and neither is something a prompt can reach. UniKit AI closes that gap - it authors the **game design**, plans and writes the **code** against a memory of your engine and stack, and carries the same plan into the **engine editor** through the engine bridges - the engine's MCP servers and, for Unity, the Unity CLI. An engineered pipeline instead of vibe-coded prompts.
+UniKit AI is a complete harness for building games with AI coding agents - one harness for all of them, so a single project can be run from different agents with the same workflow. It takes the project through one engineering pipeline: **game design**, spec-driven **code** and work in the **engine editor**. With extensions you can adapt the framework to your studio or to a specific project.
 
 ## Why UniKit AI?
 
