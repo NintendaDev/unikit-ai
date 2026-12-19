@@ -1,0 +1,209 @@
+{
+  "commands": [
+    {
+      "command": "component get_fields",
+      "name": "get_fields",
+      "group": "component",
+      "description": "Read serialized fields of a component/asset.",
+      "tags": [
+        "scripts"
+      ],
+      "package": "Unity.Pipeline.Editor",
+      "mainThreadRequired": true,
+      "parameters": [
+        {
+          "name": "target",
+          "description": "Reference to the component or asset to read (globalId/path/guid/instanceId/hierarchyPath).",
+          "type": "ObjectRef",
+          "required": true,
+          "defaultValue": null
+        },
+        {
+          "name": "field",
+          "description": "Optional single SerializedProperty path to read.",
+          "type": "String",
+          "required": false,
+          "defaultValue": null
+        },
+        {
+          "name": "component",
+          "description": "Component type name on the target GameObject (e.g. 'Rigidbody').",
+          "type": "String",
+          "required": false,
+          "defaultValue": null
+        },
+        {
+          "name": "detail",
+          "description": "full (default) for a descriptor per field; value for just the value(s).",
+          "type": "String",
+          "required": false,
+          "defaultValue": null
+        }
+      ],
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    {
+      "command": "diagnostics report_evals",
+      "name": "report_evals",
+      "group": "diagnostics",
+      "description": "Aggregate local eval-usage telemetry into a ranked report.",
+      "tags": [
+        "diagnostics"
+      ],
+      "package": "Unity.Pipeline",
+      "mainThreadRequired": false,
+      "parameters": [
+        {
+          "name": "top",
+          "description": "Maximum entries in each ranked list.",
+          "type": "Int32",
+          "required": false,
+          "defaultValue": 50
+        }
+      ],
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    {
+      "command": "scene get_hierarchy",
+      "name": "get_hierarchy",
+      "group": "scene",
+      "description": "Return the GameObject tree of an open scene (or the active scene).",
+      "tags": [
+        "scenes"
+      ],
+      "package": "Unity.Pipeline.Editor",
+      "mainThreadRequired": true,
+      "parameters": [
+        {
+          "name": "path",
+          "description": "Path of the open scene to snapshot. Omit for the active scene.",
+          "type": "String",
+          "required": false,
+          "defaultValue": null
+        }
+      ],
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    {
+      "command": "scene open",
+      "name": "open",
+      "group": "scene",
+      "description": "Open an existing scene from the given path.",
+      "tags": [
+        "scenes"
+      ],
+      "package": "Unity.Pipeline.Editor",
+      "mainThreadRequired": true,
+      "parameters": [
+        {
+          "name": "path",
+          "description": "Scene path relative to the authoring root (default Assets/).",
+          "type": "String",
+          "required": true,
+          "defaultValue": null
+        },
+        {
+          "name": "additive",
+          "description": "Open additively alongside currently open scenes instead of replacing them.",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false
+        }
+      ],
+      "readOnly": false,
+      "destructive": true,
+      "idempotent": false
+    },
+    {
+      "command": "test run",
+      "name": "run",
+      "group": "test",
+      "description": "Execute Unity tests with filtering options",
+      "tags": [
+        "testing"
+      ],
+      "package": "Unity.Pipeline.Editor",
+      "mainThreadRequired": true,
+      "parameters": [
+        {
+          "name": "mode",
+          "description": "Test mode: editor, playmode or all (default: editor).",
+          "type": "String",
+          "required": false,
+          "defaultValue": "editor"
+        },
+        {
+          "name": "filter",
+          "description": "Test name filter pattern (case-insensitive partial match)",
+          "type": "String",
+          "required": false,
+          "defaultValue": ""
+        },
+        {
+          "name": "filter-type",
+          "description": "Filter type: TestName, Assembly, Category (case-insensitive; default: TestName)",
+          "type": "TestFilterType",
+          "required": false,
+          "defaultValue": 0
+        },
+        {
+          "name": "include-explicit",
+          "description": "Include tests marked with [Explicit] attribute",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false
+        },
+        {
+          "name": "async-tests",
+          "description": "Start the run and return at once with no results; poll test status for them",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false
+        },
+        {
+          "name": "timeout",
+          "description": "Test execution timeout in seconds (default: 600)",
+          "type": "Double",
+          "required": false,
+          "defaultValue": 600
+        }
+      ],
+      "readOnly": false,
+      "destructive": false,
+      "idempotent": false
+    },
+    {
+      "command": "test status",
+      "name": "status",
+      "group": "test",
+      "description": "Get status of running async test execution",
+      "tags": [
+        "testing"
+      ],
+      "package": "Unity.Pipeline.Editor",
+      "mainThreadRequired": false,
+      "parameters": [
+        {
+          "name": "detail",
+          "description": "full (default) for every test's result; failures for only the failed tests' results; summary for the counts.",
+          "type": "String",
+          "required": false,
+          "defaultValue": null
+        }
+      ],
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true
+    }
+  ],
+  "count": 6,
+  "total": 6,
+  "offset": 0,
+  "limit": null
+}
