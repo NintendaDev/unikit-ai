@@ -3,7 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { PIPELINE_COMMAND_NODE, PLACEHOLDER_PATTERN, ROOT_FLAGS } from './constants.mjs';
+import { HELP_FLAGS, PIPELINE_COMMAND_NODE, PLACEHOLDER_PATTERN, ROOT_FLAGS } from './constants.mjs';
 import { catalogGroups } from './snapshots.mjs';
 
 const FENCE_PATTERN = /^\s*(```|~~~)/;
@@ -92,7 +92,15 @@ export function tokenize(text) {
 const optionName = token => token.split('=')[0];
 
 function takesOf(snapshot, options, name) {
+    if (HELP_FLAGS.includes(name)) return 'none';
     return options?.get(name)?.takes ?? snapshot.tree.globalOptions.get(name)?.takes;
+}
+
+/** The path of the command a word names under `base` ('' for the top), through an alias if need be; undefined if none. */
+function resolveNode(tree, base, word) {
+    const candidate = base ? `${base} ${word}` : word;
+    if (tree.nodes.has(candidate)) return candidate;
+    return tree.aliases?.get(candidate);
 }
 
 /** How many extra tokens an option consumes as its value (0 or 1). */
@@ -180,23 +188,34 @@ export function checkInvocation(tokens, snapshot) {
     const findings = [];
     const { nodes, globalOptions } = snapshot.tree;
     if (tokens.length === 0) return { status: 'skipped', findings };
-    if (tokens[0].startsWith('-')) {
-        for (const t of tokens) {
-            if (!t.startsWith('-')) continue;
-            const name = optionName(t);
-            if (!ROOT_FLAGS.includes(name) && !globalOptions.has(name)) findings.push(`unknown option ${name} of unity`);
+    // Global options may come before the command (`unity --proxy-disable releases …`): consume them with their values.
+    let i = 0;
+    while (i < tokens.length && tokens[i].startsWith('-')) {
+        const name = optionName(tokens[i]);
+        if (ROOT_FLAGS.includes(name)) {
+            i++;
+            continue;
         }
+        const takes = globalOptions.get(name)?.takes;
+        if (takes === undefined) {
+            // An unknown option may take a value, so the words after it cannot be read as a command.
+            findings.push(`unknown option ${name} of unity`);
+            return { status: 'checked', findings };
+        }
+        i += 1 + valueTokens(takes, tokens[i], tokens[i + 1]);
+    }
+    if (i >= tokens.length) return { status: 'checked', findings };
+    if (PLACEHOLDER_PATTERN.test(tokens[i])) return { status: 'skipped', findings };
+    let nodePath = resolveNode(snapshot.tree, '', tokens[i]);
+    if (nodePath === undefined) {
+        findings.push(`unknown command unity ${tokens[i]}`);
         return { status: 'checked', findings };
     }
-    if (PLACEHOLDER_PATTERN.test(tokens[0])) return { status: 'skipped', findings };
-    if (!nodes.has(tokens[0])) {
-        findings.push(`unknown command unity ${tokens[0]}`);
-        return { status: 'checked', findings };
-    }
-    let nodePath = tokens[0];
-    let i = 1;
-    while (i < tokens.length && !tokens[i].startsWith('-') && nodes.has(`${nodePath} ${tokens[i]}`)) {
-        nodePath += ` ${tokens[i]}`;
+    i++;
+    while (i < tokens.length && !tokens[i].startsWith('-')) {
+        const next = resolveNode(snapshot.tree, nodePath, tokens[i]);
+        if (next === undefined) break;
+        nodePath = next;
         i++;
     }
     if (nodePath === PIPELINE_COMMAND_NODE) return checkPipelineCommand(tokens.slice(i), snapshot);

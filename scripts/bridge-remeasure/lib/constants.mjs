@@ -13,6 +13,7 @@ export const PROJECT_FLAG = '--project-path';
 export const CLI_EXIT_BAD_ARGS = 2; // the Unity CLI refuses an option it does not know with exit 2
 export const DETAIL_PARAMETER = 'detail';
 export const ROOT_FLAGS = Object.freeze(['--version', '-V', '--help', '-h']);
+export const HELP_FLAGS = Object.freeze(['--help', '-h']); // every command of the CLI takes them; the tree does not list them
 export const PIPELINE_COMMAND_NODE = 'command';
 export const PLACEHOLDER_PATTERN = /[<>\[\]{}$…|]|\.\.\./;
 export const DESCRIPTION_MAX_CHARS = 160;

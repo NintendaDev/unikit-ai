@@ -41,19 +41,25 @@ function optionMap(options) {
     return map;
 }
 
-/** The CLI command tree as flat maps: nodes by path, the global options and the exit codes. */
+/** The CLI command tree as flat maps: nodes by path, aliases (alias path → path), the global options and the exit codes. */
 export function flattenCliTree(json) {
     const data = unwrapEnvelope(json);
     if (!Array.isArray(data?.commands)) {
         throw new SnapshotError('the CLI tree has no commands array');
     }
     const nodes = new Map();
+    const aliases = new Map();
     const visit = node => {
         if (!node || typeof node.path !== 'string') return;
         nodes.set(node.path, {
             description: typeof node.description === 'string' ? node.description : '',
             options: optionMap(node.options),
         });
+        // An alias replaces the last word of the path: `license` → `licenses`, `editors install-path` → `editors ip`.
+        const parent = node.path.includes(' ') ? node.path.slice(0, node.path.lastIndexOf(' ') + 1) : '';
+        for (const alias of Array.isArray(node.aliases) ? node.aliases : []) {
+            if (typeof alias === 'string' && alias !== '') aliases.set(parent + alias, node.path);
+        }
         if (Array.isArray(node.subcommands)) {
             for (const child of node.subcommands) visit(child);
         }
@@ -71,7 +77,7 @@ export function flattenCliTree(json) {
         errorCodes.sort((a, b) => a.localeCompare(b, 'en'));
         exitCodes.set(entry.code, { name: typeof entry.name === 'string' ? entry.name : '', errorCodes });
     }
-    return { nodes, globalOptions, exitCodes };
+    return { nodes, aliases, globalOptions, exitCodes };
 }
 
 /** The editor catalog by command: group, name, description, parameters and every boolean field of the entry. */

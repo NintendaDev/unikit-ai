@@ -1,4 +1,4 @@
-// Behaviour of scripts/bridge-remeasure/ on trimmed snapshots of 2026-12-19 (BRM-1…BRM-14).
+// Behaviour of scripts/bridge-remeasure/ on trimmed snapshots of 2026-12-19 (BRM-1…BRM-17).
 // Consumed from scripts/test-skills.sh (Part 7f16). Exit 14 of the before tree keeps one error code on purpose,
 // to exercise the exit-code diff (the real 1.3.0 and 1.4.0 tables are equal). Writes only into a temporary directory.
 
@@ -19,7 +19,7 @@ const WIDENED = path.join(FIXTURES, 'after-widened');
 const RULES_FILE = path.join(FIXTURES, 'rules', 'sample.md');
 const RULES_REL = 'scripts/test-fixtures/bridge-remeasure/rules/sample.md';
 const FAKE_UNITY = path.join('scripts', 'test-fixtures', 'bridge-remeasure', 'fake-unity.mjs');
-const PLANNED = 14;
+const PLANNED = 17;
 
 let passed = 0;
 let failed = 0;
@@ -64,8 +64,16 @@ try {
     process.exit(1);
 }
 
-const before = snapshots.readSnapshot(BEFORE);
-const after = snapshots.readSnapshot(AFTER);
+let before;
+let after;
+try {
+    before = snapshots.readSnapshot(BEFORE);
+    after = snapshots.readSnapshot(AFTER);
+} catch (err) {
+    fail('BRM-load', err.message);
+    console.log(`\nbridge-remeasure: ${passed} passed, ${failed} failed`);
+    process.exit(1);
+}
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'brm-'));
 
 try {
@@ -317,6 +325,54 @@ try {
         if (found.some(i => i.text.includes('```'))) p.push('a fence produced an invocation');
         expectEq(p, 'tokenize', names.tokenize('unity close "<project>" --discard'.slice(6)), ['close', '<project>', '--discard']);
         check('BRM-14 extractInvocations', p);
+    }
+
+    // A small tree in memory for BRM-15…BRM-17: an aliased command with an aliased subcommand, a command whose
+    // option takes a value, and global options in the --compact place. No catalog: only the CLI tree is checked.
+    const aliasTree = snapshots.flattenCliTree({
+        globalOptions: [{ long: '--format', valuePlaceholder: '<format>' }, { long: '--proxy-disable' }],
+        commands: [
+            { name: 'license', path: 'license', aliases: ['licenses'], options: [], subcommands: [
+                { name: 'list', path: 'license list', aliases: ['ls'], options: [{ long: '--all' }] },
+            ] },
+            { name: 'releases', path: 'releases', aliases: [], options: [{ long: '--limit', valuePlaceholder: '<n>' }] },
+            { name: 'build', path: 'build', aliases: [], options: [{ long: '--accelerator' }] },
+        ],
+    });
+    const aliasSnapshot = { dir: '(memory)', version: null, tree: aliasTree, catalog: null };
+    const findingsOf = text => names.checkInvocation(names.tokenize(text).slice(1), aliasSnapshot).findings;
+
+    // BRM-15 an alias of a command or a subcommand is that command; an unknown name is still a finding.
+    {
+        const p = [];
+        expectEq(p, 'licenses', findingsOf('unity licenses'), []);
+        expectEq(p, 'licenses --format json', findingsOf('unity licenses --format json'), []);
+        expectEq(p, 'license ls --all', findingsOf('unity license ls --all'), []);
+        expectEq(p, 'licenses ls --all', findingsOf('unity licenses ls --all'), []);
+        expectEq(p, 'licenses ls --none', findingsOf('unity licenses ls --none'), ['unknown option --none of unity license list']);
+        expectEq(p, 'licence', findingsOf('unity licence'), ['unknown command unity licence']);
+        check('BRM-15 names: aliases', p);
+    }
+
+    // BRM-16 --help and -h are options of every command, as in the CLI itself.
+    {
+        const p = [];
+        expectEq(p, 'releases --help', findingsOf('unity releases --help'), []);
+        expectEq(p, 'license list -h', findingsOf('unity license list -h'), []);
+        expectEq(p, 'licenses --help', findingsOf('unity licenses --help'), []);
+        expectEq(p, 'command --help (after tree)', names.checkInvocation(['command', '--help'], after).findings, []);
+        check('BRM-16 names: implicit --help', p);
+    }
+
+    // BRM-17 global options before the command: consumed with their values, then the command is checked.
+    {
+        const p = [];
+        expectEq(p, 'proxy-disable releases --limit 1', findingsOf('unity --proxy-disable releases --limit 1'), []);
+        expectEq(p, 'format json releases', findingsOf('unity --format json releases --limit 1'), []);
+        expectEq(p, 'proxy-disable releases --nope', findingsOf('unity --proxy-disable releases --nope'), ['unknown option --nope of unity releases']);
+        expectEq(p, 'accelerator build', findingsOf('unity --accelerator build'), ['unknown option --accelerator of unity']);
+        expectEq(p, '--version', findingsOf('unity --version'), []);
+        check('BRM-17 names: global options before the command', p);
     }
 } catch (err) {
     fail('BRM-run', err.stack ?? err.message);

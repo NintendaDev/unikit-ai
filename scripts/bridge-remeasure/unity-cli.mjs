@@ -213,6 +213,7 @@ function runNames(values, positionals) {
         return EXIT.USAGE;
     }
     if (!snapshot.catalog) log.warn(`no ${FILES.CATALOG} in ${values.snapshot}: the names of unity command were not checked`);
+    log.info(`tree: ${snapshot.tree.nodes.size} commands, ${snapshot.tree.aliases.size} aliases; --help and -h accepted everywhere`);
     const allow = values.allow ? readAllowList(values.allow) : new Set();
     for (const p of positionals) {
         if (!fs.existsSync(p)) {
