@@ -3151,7 +3151,7 @@ CLIGRANT_UNIKIT="$CLIGRANT_DIR/.claude/skills/unikit/SKILL.md"
 for skill_file in "$CLIGRANT_IMPL" "$CLIGRANT_PLAN" "$CLIGRANT_TRAP" "$CLIGRANT_UNIKIT"; do
     assert_exists "$skill_file" "cli grants: $(basename "$(dirname "$skill_file")") must be installed for the grant test"
 done
-for verb in command status recompile test --version; do
+for verb in command status recompile test wait --version; do
     assert_has_text "$CLIGRANT_IMPL" "Bash(unity $verb *)" "cli grants: unikit-implement may run 'unity $verb' through Bash"
     assert_has_text "$CLIGRANT_IMPL" "PowerShell(unity $verb *)" "cli grants: ...and through PowerShell"
 done
@@ -3161,10 +3161,12 @@ assert_lacks_text "$CLIGRANT_IMPL" 'pipeline' "cli grants: no pipeline verb is g
 assert_has_text "$CLIGRANT_PLAN" 'Bash(unity command --detail compact *)' "cli grants: the planner reads the live catalog"
 assert_has_text "$CLIGRANT_PLAN" 'PowerShell(unity command --detail compact *)' "cli grants: ...through either shell"
 assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity command *)' "cli grants: the planner holds the compact listing and no broader command grant"
+assert_lacks_text "$CLIGRANT_PLAN" 'Bash(unity wait' "cli grants: ...nor the wait verb"
 assert_lacks_text "$CLIGRANT_PLAN" 'unity list' "cli grants: no grant for the removed list command"
 assert_lacks_text "$CLIGRANT_TRAP" 'Bash(unity' "cli grants: the trap skill has none (it makes no calls)"
 assert_has_text "$CLIGRANT_UNIKIT" 'Bash(unity --version *)' "cli grants: /unikit may ask the CLI for its version"
 assert_has_text "$CLIGRANT_UNIKIT" 'Bash(unity status *)' "cli grants: ...and for its status"
+assert_lacks_text "$CLIGRANT_UNIKIT" 'Bash(unity wait' "cli grants: /unikit waits for nothing (it only probes)"
 if [[ -f "$CLIGRANT_DIR/.mcp.json" ]] && grep -qF '"unity"' "$CLIGRANT_DIR/.mcp.json"; then
     echo "Assertion failed: a command-line bridge was registered in .mcp.json"
     exit 1
@@ -3185,7 +3187,7 @@ fi
 # --force reinstalls every skill from the package and injects the grants into a fresh copy: the entries are
 # all there once more, and none is written twice.
 (cd "$CLIGRANT_DIR" && node "$ROOT_DIR/dist/cli/index.js" update --force > "$TMPDIR/update-cli-grants-force.log" 2>&1)
-for verb in command status recompile test --version; do
+for verb in command status recompile test wait --version; do
     CLIGRANT_COUNT=$(grep -cF "Bash(unity $verb *)" "$CLIGRANT_IMPL" || true)
     if [[ "$CLIGRANT_COUNT" != "1" ]]; then
         echo "Assertion failed: after update --force Bash(unity $verb *) appears $CLIGRANT_COUNT times, expected 1"
