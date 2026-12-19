@@ -1,0 +1,289 @@
+{
+  "success": true,
+  "command": "commands",
+  "data": {
+    "schemaVersion": 1,
+    "commands": [
+      {
+        "name": "command",
+        "path": "command",
+        "aliases": [],
+        "stability": "stable",
+        "arguments": [],
+        "description": "Execute commands on connected Unity Editor instances, or list available commands",
+        "options": [
+          {
+            "long": "--project-path",
+            "valuePlaceholder": "<path>",
+            "description": "Path to Unity project (auto-detected if not specified)"
+          },
+          {
+            "long": "--timeout",
+            "valuePlaceholder": "<seconds>",
+            "description": "Timeout in seconds (default: per command; 30 for a Player or an older Pipeline)"
+          },
+          {
+            "long": "--detach",
+            "description": "Submit as a detached job and print its job ID immediately"
+          },
+          {
+            "long": "--detail",
+            "valuePlaceholder": "[level]",
+            "description": "Listing: detail level, compact | full (default: full)"
+          },
+          {
+            "long": "--query",
+            "valuePlaceholder": "[term]",
+            "description": "Search the built-in commands, plugins and Pipeline commands of the connected Editor for a term"
+          },
+          {
+            "long": "--tags",
+            "description": "Listing: list the available tags instead of the commands"
+          },
+          {
+            "long": "--tag",
+            "valuePlaceholder": "[tag]",
+            "description": "Listing: filter to a tag subtree (e.g. assets or assets/import)"
+          }
+        ],
+        "globalOptions": [
+          {
+            "long": "--format",
+            "valuePlaceholder": "<format>",
+            "description": "Output format: human, json, tsv, ndjson, github"
+          },
+          {
+            "long": "--json",
+            "description": "Shorthand for --format json"
+          },
+          {
+            "long": "--non-interactive",
+            "description": "Disable interactive prompts. Useful in CI/CD environments."
+          },
+          {
+            "long": "--quiet",
+            "description": "Suppress informational output"
+          },
+          {
+            "long": "--no-color",
+            "description": "Disable colored output (shorthand for --color never)"
+          }
+        ],
+        "subcommands": []
+      },
+      {
+        "name": "status",
+        "path": "status",
+        "aliases": [],
+        "stability": "stable",
+        "arguments": [],
+        "description": "Show live state of every connected Unity Editor (port, project, version, PID, state)",
+        "options": [
+          {
+            "long": "--project-path",
+            "valuePlaceholder": "<path>",
+            "description": "Filter by project path"
+          },
+          {
+            "long": "--until-ready",
+            "description": "Wait until a matching Editor reports ready, then print its status"
+          },
+          {
+            "long": "--timeout",
+            "valuePlaceholder": "<seconds>",
+            "description": "Seconds to keep waiting for a ready Editor (default: 300)"
+          }
+        ],
+        "globalOptions": [
+          {
+            "long": "--format",
+            "valuePlaceholder": "<format>",
+            "description": "Output format: human, json, tsv, ndjson, github"
+          },
+          {
+            "long": "--json",
+            "description": "Shorthand for --format json"
+          },
+          {
+            "long": "--non-interactive",
+            "description": "Disable interactive prompts. Useful in CI/CD environments."
+          },
+          {
+            "long": "--quiet",
+            "description": "Suppress informational output"
+          },
+          {
+            "long": "--no-color",
+            "description": "Disable colored output (shorthand for --color never)"
+          }
+        ],
+        "subcommands": []
+      },
+      {
+        "name": "close",
+        "path": "close",
+        "aliases": [],
+        "stability": "stable",
+        "arguments": [],
+        "description": "Close the Unity editor that has a project open",
+        "options": [
+          {
+            "long": "--timeout",
+            "valuePlaceholder": "<seconds>",
+            "description": "Seconds to wait for the editor to exit"
+          },
+          {
+            "long": "--force",
+            "description": "Terminate the editor process when the editor offers no graceful channel"
+          },
+          {
+            "long": "--if-saved",
+            "description": "Close only when the editor confirms it has no unsaved scenes"
+          }
+        ],
+        "globalOptions": [
+          {
+            "long": "--format",
+            "valuePlaceholder": "<format>",
+            "description": "Output format: human, json, tsv, ndjson, github"
+          },
+          {
+            "long": "--json",
+            "description": "Shorthand for --format json"
+          },
+          {
+            "long": "--non-interactive",
+            "description": "Disable interactive prompts. Useful in CI/CD environments."
+          },
+          {
+            "long": "--quiet",
+            "description": "Suppress informational output"
+          },
+          {
+            "long": "--no-color",
+            "description": "Disable colored output (shorthand for --color never)"
+          }
+        ],
+        "subcommands": []
+      },
+      {
+        "name": "pipeline",
+        "path": "pipeline",
+        "aliases": [],
+        "stability": "stable",
+        "arguments": [],
+        "description": "Unity Editor Pipeline package, plus Build Automation and Pipeline Automation",
+        "options": [],
+        "globalOptions": [
+          {
+            "long": "--format",
+            "valuePlaceholder": "<format>",
+            "description": "Output format: human, json, tsv, ndjson, github"
+          },
+          {
+            "long": "--json",
+            "description": "Shorthand for --format json"
+          },
+          {
+            "long": "--non-interactive",
+            "description": "Disable interactive prompts. Useful in CI/CD environments."
+          },
+          {
+            "long": "--quiet",
+            "description": "Suppress informational output"
+          },
+          {
+            "long": "--no-color",
+            "description": "Disable colored output (shorthand for --color never)"
+          }
+        ],
+        "subcommands": [
+          {
+            "name": "install",
+            "path": "pipeline install",
+            "aliases": [],
+            "stability": "stable",
+            "arguments": [],
+            "description": "Install the Unity Pipeline package to a Unity project",
+            "options": [
+              {
+                "long": "--project-path",
+                "valuePlaceholder": "<path>",
+                "description": "Path to Unity project (auto-detected if not specified)"
+              },
+              {
+                "long": "--force",
+                "description": "Re-resolve and update the package to the latest version even if already installed"
+              },
+              {
+                "long": "--version",
+                "valuePlaceholder": "<version>",
+                "description": "Install a specific version of the package"
+              },
+              {
+                "long": "--no-skill",
+                "description": "Do not install or update the unity-pipeline agent skill"
+              }
+            ],
+            "globalOptions": [
+              {
+                "long": "--format",
+                "valuePlaceholder": "<format>",
+                "description": "Output format: human, json, tsv, ndjson, github"
+              },
+              {
+                "long": "--json",
+                "description": "Shorthand for --format json"
+              },
+              {
+                "long": "--non-interactive",
+                "description": "Disable interactive prompts. Useful in CI/CD environments."
+              },
+              {
+                "long": "--quiet",
+                "description": "Suppress informational output"
+              },
+              {
+                "long": "--no-color",
+                "description": "Disable colored output (shorthand for --color never)"
+              }
+            ],
+            "subcommands": []
+          }
+        ]
+      }
+    ],
+    "exitCodes": [
+      {
+        "code": 12,
+        "name": "EDITOR_UNREACHABLE",
+        "meaning": "No running Editor answered: none is running, none matches, or it refused the connection.",
+        "retry": true,
+        "errorCodes": [
+          "EDITOR_NOT_RUNNING",
+          "STATUS_ALL_UNREACHABLE"
+        ]
+      },
+      {
+        "code": 14,
+        "name": "TIMEOUT",
+        "meaning": "An operation ran out of time: an Editor request, an HTTP request, a batch run.",
+        "retry": true,
+        "errorCodes": [
+          "EDITOR_TIMEOUT"
+        ]
+      },
+      {
+        "code": 17,
+        "name": "UNAVAILABLE",
+        "meaning": "The target answered but can't do this now: it is busy.",
+        "retry": true,
+        "errorCodes": [
+          "EDITOR_BUSY"
+        ]
+      }
+    ]
+  },
+  "errors": [],
+  "warnings": []
+}
